@@ -277,17 +277,18 @@ SO THAT the parse phase is verified independently before the simulation loop (co
 
 ### Infrastructure Stories
 
+Test execution in Docker is defined once in MISSION-INFRA-001.5 and applies to all services. The stories below cover deployment, statelessness, events, and logging for the Command Service only.
+
 #### COMMAND-INFRA-001.1: Deploy the Command Service container
 
 **Parent**: COMMAND-STORY-001
 **Service**: Command Service (`command`)
 **Architecture references**:
-* Chapter 7.1 (07-deployment-view.md): `command` Compose service, internal port 8001, not published to host; lists Dockerfile as `command/Dockerfile`
-* Chapter 7.3 (07-deployment-view.md): Dockerfile listed as `services/command/Dockerfile`; base image `python:3.12-slim`; runs `uvicorn` on the declared port
+* Chapter 7.1 (07-deployment-view.md): `command` Compose service, internal port 8001, not published to host; Dockerfile listed as `services/command/Dockerfile` with repository root as build context
+* Chapter 7.3 (07-deployment-view.md): Microservice-to-container mapping; Dockerfile `services/command/Dockerfile`, source `src/command/`, tests `tests/command/`; repository root used as build context (ADR-010); base image `python:3.12-slim`; runs `uvicorn` on the declared port
 * Chapter 8.5 (08-cross-cutting-concepts.md): Environment variables `LOG_LEVEL`, `UVICORN_HOST`, `UVICORN_PORT=8001`
 * ADR-004 (09-architecture-decisions.md): Docker Compose for local orchestration
-
-**Gap**: Chapter 7.1 lists `command/Dockerfile`; Chapter 7.3 lists `services/command/Dockerfile`. The same inconsistency noted in MISSION-INFRA-001.1 applies here. The correct path must be confirmed and both chapters corrected together.
+* ADR-010 (09-architecture-decisions.md): Root `src/` and `tests/` layout; service runtime Dockerfiles at `services/<name>/Dockerfile`, repository root as build context
 
 AS A Developer
 I WANT the Command Service to run as a Docker Compose service named `command` on the internal network at `command:8001`
@@ -298,7 +299,7 @@ SO THAT the Mission Service can call `POST /api/v1/commands/parse` on it and no 
 **Scenario ID**: COMMAND-INFRA-001.1-S1
 
 **GIVEN**
-* `docker-compose.yml` defines the `command` service with image built from the Dockerfile (path to be confirmed per Gap above), internal port 8001, and environment variables `LOG_LEVEL=INFO`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8001`
+* `docker-compose.yml` defines the `command` service with image built from `services/command/Dockerfile` using the repository root as build context, internal port 8001, and environment variables `LOG_LEVEL=INFO`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8001`
 
 **WHEN**
 * `docker compose up --build` is run
@@ -413,14 +414,15 @@ SO THAT I can observe parse requests and their outcomes using `docker compose lo
 
 ### Implementation Order
 
-1. COMMAND-INFRA-001.1: Deploy the Command Service container (Docker Compose, ports, env vars; resolve Dockerfile path gap)
+1. COMMAND-INFRA-001.1: Deploy the Command Service container (Docker Compose, `services/command/Dockerfile`, repository root build context, ports, env vars)
 2. COMMAND-INFRA-001.2: Confirm Command Service is stateless (no repository, restart test)
 3. COMMAND-INFRA-001.3: Confirm no event bus (verify Docker Compose service count)
 4. COMMAND-INFRA-001.4: Confirm uvicorn access log output
-5. COMMAND-BE-001.1: Implement `POST /api/v1/commands/parse` with Command Parser domain logic
-6. COMMAND-BE-001.2: Implement `POST /api/v1/session/commands` on the Mission Service (load the session and call the Command Service parse endpoint; simulation loop is in SIMULATION-STORY-001)
-7. COMMAND-FE-001.1: Implement Command Form with API Client call and error display
-8. COMMAND-STORY-001 end-to-end verification: Player submits `LMLMLMLMM` for Rover 0 on plateau `5 5` from `1 2 N`, the Command Service parses the string and returns 9 operations, the Command Form shows no error (COMMAND-STORY-001-S1)
+5. (Shared) MISSION-INFRA-001.5: Test execution in Docker - defined once in MISSION-STORY-001; no new story needed here
+6. COMMAND-BE-001.1: Implement `POST /api/v1/commands/parse` with Command Parser domain logic
+7. COMMAND-BE-001.2: Implement `POST /api/v1/session/commands` on the Mission Service (load the session and call the Command Service parse endpoint; simulation loop is in SIMULATION-STORY-001)
+8. COMMAND-FE-001.1: Implement Command Form with API Client call and error display
+9. COMMAND-STORY-001 end-to-end verification: Player submits `LMLMLMLMM` for Rover 0 on plateau `5 5` from `1 2 N`, the Command Service parses the string and returns 9 operations, the Command Form shows no error (COMMAND-STORY-001-S1)
 
 ---
 
@@ -712,7 +714,7 @@ SO THAT I can observe rejected command strings using `docker compose logs comman
 **THEN**
 * The output shows a uvicorn access log line for `POST /api/v1/commands/parse` with status `422` (Chapter 8.4: services log the response status via the uvicorn access log)
 
-The deployment (COMMAND-INFRA-001.1), statelessness (COMMAND-INFRA-001.2), event bus absence (COMMAND-INFRA-001.3), and the general access log setup (COMMAND-INFRA-001.4) apply unchanged. No other INFRA sub-stories are required for this story.
+The deployment (COMMAND-INFRA-001.1), statelessness (COMMAND-INFRA-001.2), event bus absence (COMMAND-INFRA-001.3), general access log setup (COMMAND-INFRA-001.4), and test execution in Docker (MISSION-INFRA-001.5) apply unchanged. No other INFRA sub-stories are required for this story.
 
 ---
 

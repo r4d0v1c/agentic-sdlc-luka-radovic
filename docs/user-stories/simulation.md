@@ -344,19 +344,18 @@ SO THAT the full command execution cycle is complete and the step history is a c
 
 ### Infrastructure Stories
 
-The Simulation Service container, its statelessness, the absence of an event bus, and logging observability follow the same patterns established in COMMAND-INFRA-001.1 through COMMAND-INFRA-001.4. Full INFRA definitions for the Simulation Service are provided below as new stories; they reference the patterns from MISSION-INFRA-001 and COMMAND-INFRA-001 where applicable.
+The Simulation Service container, its statelessness, the absence of an event bus, and logging observability follow the same patterns established in COMMAND-INFRA-001.1 through COMMAND-INFRA-001.4. Test execution in Docker is defined once in MISSION-INFRA-001.5 and applies to this service without a new sub-story. Full INFRA definitions for the Simulation Service are provided below as new stories; they reference the patterns from MISSION-INFRA-001 and COMMAND-INFRA-001 where applicable.
 
 #### SIMULATION-INFRA-001.1: Deploy the Simulation Service container
 
 **Parent**: SIMULATION-STORY-001
 **Service**: Simulation Service (`simulation`)
 **Architecture references**:
-* Chapter 7.1 (07-deployment-view.md): `simulation` Compose service, internal port 8002, not published to host; lists Dockerfile as `simulation/Dockerfile`
-* Chapter 7.3 (07-deployment-view.md): Dockerfile listed as `services/simulation/Dockerfile`; base image `python:3.12-slim`; runs `uvicorn` on the declared port
+* Chapter 7.1 (07-deployment-view.md): `simulation` Compose service, internal port 8002, not published to host; Dockerfile listed as `services/simulation/Dockerfile` with repository root as build context
+* Chapter 7.3 (07-deployment-view.md): Microservice-to-container mapping; Dockerfile `services/simulation/Dockerfile`, source `src/simulation/`, tests `tests/simulation/`; repository root used as build context (ADR-010); base image `python:3.12-slim`; runs `uvicorn` on the declared port
 * Chapter 8.5 (08-cross-cutting-concepts.md): Environment variables `LOG_LEVEL`, `UVICORN_HOST`, `UVICORN_PORT=8002`
 * ADR-004 (09-architecture-decisions.md): Docker Compose for local orchestration
-
-**Gap**: The same Dockerfile path inconsistency noted in MISSION-INFRA-001.1 applies here (`simulation/Dockerfile` in Chapter 7.1 vs `services/simulation/Dockerfile` in Chapter 7.3) and must be resolved consistently across all three services.
+* ADR-010 (09-architecture-decisions.md): Root `src/` and `tests/` layout; service runtime Dockerfiles at `services/<name>/Dockerfile`, repository root as build context
 
 AS A Developer
 I WANT the Simulation Service to run as a Docker Compose service named `simulation` on the internal network at `simulation:8002`
@@ -367,7 +366,7 @@ SO THAT the Mission Service can call `POST /api/v1/simulation/move` on it and no
 **Scenario ID**: SIMULATION-INFRA-001.1-S1
 
 **GIVEN**
-* `docker-compose.yml` defines the `simulation` service with image built from the Dockerfile (path to be confirmed per Gap above), internal port 8002, and environment variables `LOG_LEVEL=INFO`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8002`
+* `docker-compose.yml` defines the `simulation` service with image built from `services/simulation/Dockerfile` using the repository root as build context, internal port 8002, and environment variables `LOG_LEVEL=INFO`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8002`
 * Assumption: Request body `{ "rover": { "x": 1, "y": 2, "heading": "N" }, "operation": "MOVE_FORWARD", "plateau": { "width": 5, "height": 5 }, "occupied_positions": [] }` is used for the probe call
 
 **WHEN**
@@ -465,14 +464,15 @@ SO THAT I can observe move requests and their outcomes using `docker compose log
 
 ### Implementation Order
 
-1. SIMULATION-INFRA-001.1: Deploy the Simulation Service container (Docker Compose, ports, env vars; resolve Dockerfile path gap consistent with MISSION-INFRA-001.1 and COMMAND-INFRA-001.1)
+1. SIMULATION-INFRA-001.1: Deploy the Simulation Service container (Docker Compose, `services/simulation/Dockerfile`, repository root build context, ports, env vars)
 2. SIMULATION-INFRA-001.2: Confirm Simulation Service is stateless (no repository, restart test)
 3. SIMULATION-INFRA-001.3: Confirm no event bus (see MISSION-INFRA-001.3, ADR-009)
 4. SIMULATION-INFRA-001.4: Confirm uvicorn access log output
-5. SIMULATION-BE-001.1: Implement `POST /api/v1/simulation/move` with Simulation domain logic (turn and move rules, all four headings)
-6. SIMULATION-BE-001.2: Extend Mission Service `POST /api/v1/session/commands` with the simulation loop (builds on COMMAND-BE-001.2 parse phase: iterate operations, call Simulation Service, record Steps, save session, return updated states)
-7. SIMULATION-FE-001.1: Implement Grid View re-render with updated rover positions after command submission
-8. SIMULATION-STORY-001 end-to-end verification: Player submits `LMLMLMLMM` for Rover 0 on plateau `5 5` from `1 2 N`, Mission Service completes the full loop, Grid View renders Rover 0 at `1 3 N` (SIMULATION-STORY-001-S1)
+5. (Shared) MISSION-INFRA-001.5: Test execution in Docker - defined once in MISSION-STORY-001; no new story needed here
+6. SIMULATION-BE-001.1: Implement `POST /api/v1/simulation/move` with Simulation domain logic (turn and move rules, all four headings)
+7. SIMULATION-BE-001.2: Extend Mission Service `POST /api/v1/session/commands` with the simulation loop (builds on COMMAND-BE-001.2 parse phase: iterate operations, call Simulation Service, record Steps, save session, return updated states)
+8. SIMULATION-FE-001.1: Implement Grid View re-render with updated rover positions after command submission
+9. SIMULATION-STORY-001 end-to-end verification: Player submits `LMLMLMLMM` for Rover 0 on plateau `5 5` from `1 2 N`, Mission Service completes the full loop, Grid View renders Rover 0 at `1 3 N` (SIMULATION-STORY-001-S1)
 
 ---
 
@@ -725,7 +725,7 @@ SO THAT the history is a complete record of all attempted moves and the rover st
 
 ### Infrastructure Stories
 
-SIMULATION-STORY-002 uses the same Simulation Service and Mission Service containers defined in SIMULATION-INFRA-001.1 and MISSION-INFRA-001.1. The statelessness (SIMULATION-INFRA-001.2), event bus absence (SIMULATION-INFRA-001.3), and Simulation Service logging (SIMULATION-INFRA-001.4) sub-stories apply unchanged. The new sub-story below covers the Mission Service application-level logging that Chapter 8.4 defines specifically for that service.
+SIMULATION-STORY-002 uses the same Simulation Service and Mission Service containers defined in SIMULATION-INFRA-001.1 and MISSION-INFRA-001.1. The statelessness (SIMULATION-INFRA-001.2), event bus absence (SIMULATION-INFRA-001.3), Simulation Service logging (SIMULATION-INFRA-001.4), and test execution in Docker (MISSION-INFRA-001.5) apply unchanged. The new sub-story below covers the Mission Service application-level logging that Chapter 8.4 defines specifically for that service.
 
 #### SIMULATION-INFRA-002.1: Mission Service logs each step result including rejection reason
 
