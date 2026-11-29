@@ -92,3 +92,33 @@ def test_mission_be_001_1_s2_given_existing_session_when_post_session_then_sessi
     assert session.rovers[0].x == 1
     assert session.rovers[0].y == 2
     assert session.rovers[0].heading == "N"
+
+
+def test_mission_be_001_1_s3_given_overlapping_rovers_when_post_session_then_422_overlapping_rovers():
+    """MISSION-BE-001.1-S3: Endpoint rejects overlapping initial placements."""
+    client, repo = make_client_with_repo()
+
+    # GIVEN: two rovers share the same initial cell (2 2)
+    request_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [
+            {"x": 2, "y": 2, "heading": "N"},
+            {"x": 2, "y": 2, "heading": "E"},
+        ],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/session", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error"] == "OVERLAPPING_ROVERS"
+    assert body["detail"] == "Two or more rovers share the same initial cell"
+
+    # Repository is not modified
+    try:
+        repo.load()
+        raise AssertionError("Expected KeyError - no session should be stored")
+    except KeyError:
+        pass

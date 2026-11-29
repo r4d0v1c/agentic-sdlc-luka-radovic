@@ -1,6 +1,10 @@
 from dataclasses import dataclass, field
 
 
+class OverlappingRoversError(Exception):
+    """Raised when two or more rovers share the same initial cell."""
+
+
 @dataclass(frozen=True)
 class Rover:
     x: int
