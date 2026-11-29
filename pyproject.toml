@@ -17,3 +17,11 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test function names follow the mandated scenario ID naming convention,
+# which produces lines longer than 88 characters. E501 is intentional.
+"tests/**/*.py" = ["E501"]
+
+[tool.bandit]
+skips = ["B101"]
