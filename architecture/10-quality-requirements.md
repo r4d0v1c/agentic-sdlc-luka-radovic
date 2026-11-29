@@ -54,7 +54,7 @@ The five quality goals from Chapter 1, ordered by priority, with the architectur
 | Attribute | Value |
 |-----------|-------|
 | **Quality goal** | Testability |
-| **Stimulus** | Developer runs `pytest services/simulation/tests/unit/` on a machine with Python 3.12 and no Docker daemon running |
+| **Stimulus** | Developer runs `pytest tests/simulation/` on a machine with Python 3.12 and no Docker daemon running |
 | **Response** | All domain unit tests pass |
 | **Measure** | Test suite completes in under 5 seconds; zero imports of `fastapi`, `httpx`, or `docker` in the domain test modules |
 
@@ -78,7 +78,7 @@ The five quality goals from Chapter 1, ordered by priority, with the architectur
 | **Quality goal** | Extensibility |
 | **Stimulus** | A new command character `B` (move backward) is to be added |
 | **Response** | Developer adds `MOVE_BACKWARD` to the `Operation` enum in the Simulation Service, implements the movement rule in the Simulation domain, and adds `B -> MOVE_BACKWARD` to the Command Service parser |
-| **Measure** | No files outside `services/simulation/` and `services/command/` are modified; Mission Service, API Gateway configuration, and Frontend API Client require no changes |
+| **Measure** | No files outside `src/simulation/` and `src/command/` are modified; Mission Service, API Gateway configuration, and Frontend API Client require no changes |
 
 ---
 
