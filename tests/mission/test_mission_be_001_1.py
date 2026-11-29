@@ -1,10 +1,22 @@
 from fastapi.testclient import TestClient
 
+from src.mission.repository import InMemorySessionRepository
+
 
 def get_client():
     from src.mission.app import app
 
     return TestClient(app)
+
+
+def make_client_with_repo():
+    """Return (TestClient, repo) with a fresh isolated repository."""
+    from src.mission.app import app, get_repository
+
+    repo = InMemorySessionRepository()
+    app.dependency_overrides[get_repository] = lambda: repo
+    client = TestClient(app)
+    return client, repo
 
 
 def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_created_with_empty_history():
@@ -46,3 +58,37 @@ def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_cre
     assert session.rovers[1].y == 3
     assert session.rovers[1].heading == "E"
     assert session.history == []
+
+
+def test_mission_be_001_1_s2_given_existing_session_when_post_session_then_session_replaced():
+    """MISSION-BE-001.1-S2: Endpoint replaces existing session."""
+    client, repo = make_client_with_repo()
+
+    # GIVEN: an active session exists (plateau 3 3, one rover at 0 0 N)
+    first_body = {
+        "plateau": {"width": 3, "height": 3},
+        "rovers": [{"x": 0, "y": 0, "heading": "N"}],
+    }
+    client.post("/api/v1/session", json=first_body)
+
+    # WHEN: a new session is submitted
+    new_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [{"x": 1, "y": 2, "heading": "N"}],
+    }
+    response = client.post("/api/v1/session", json=new_body)
+
+    # THEN
+    assert response.status_code == 200
+    body = response.json()
+    assert body["plateau"] == {"width": 5, "height": 5}
+    assert body["rovers"] == [{"x": 1, "y": 2, "heading": "N"}]
+    assert body["history"] == []
+
+    # The repository holds only the new session data
+    session = repo.load()
+    assert session.plateau == {"width": 5, "height": 5}
+    assert len(session.rovers) == 1
+    assert session.rovers[0].x == 1
+    assert session.rovers[0].y == 2
+    assert session.rovers[0].heading == "N"
