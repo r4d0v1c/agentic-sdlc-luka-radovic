@@ -22,6 +22,9 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "SIM"]
 # Test function names follow the mandated scenario ID naming convention,
 # which produces lines longer than 88 characters. E501 is intentional.
 "tests/**/*.py" = ["E501"]
+# B008: FastAPI requires Depends() in default arguments - this is the
+# intended usage pattern, not a bug.
+"src/mission/app.py" = ["B008"]
 
 [tool.bandit]
 skips = ["B101"]

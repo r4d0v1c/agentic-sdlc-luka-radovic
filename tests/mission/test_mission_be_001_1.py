@@ -35,9 +35,9 @@ def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_cre
 
     # The repository stores a Session where initial_rovers equals rovers
     # and history is empty (third THEN of the scenario)
-    from src.mission.app import repository
+    from src.mission.app import get_repository
 
-    session = repository.load()
+    session = get_repository().load()
     assert session.initial_rovers == session.rovers
     assert session.rovers[0].x == 1
     assert session.rovers[0].y == 2
