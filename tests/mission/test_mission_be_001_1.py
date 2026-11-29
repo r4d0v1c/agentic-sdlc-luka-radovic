@@ -122,3 +122,30 @@ def test_mission_be_001_1_s3_given_overlapping_rovers_when_post_session_then_422
         raise AssertionError("Expected KeyError - no session should be stored")
     except KeyError:
         pass
+
+
+def test_mission_be_001_1_s4_given_rover_outside_plateau_when_post_session_then_422_rover_out_of_bounds():
+    """MISSION-BE-001.1-S4: Endpoint rejects a rover placed outside the plateau."""
+    client, repo = make_client_with_repo()
+
+    # GIVEN: plateau 3 3, Rover 0 at (5, 5) which is outside the boundary
+    request_body = {
+        "plateau": {"width": 3, "height": 3},
+        "rovers": [{"x": 5, "y": 5, "heading": "N"}],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/session", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    body = response.json()
+    assert body["error"] == "ROVER_OUT_OF_BOUNDS"
+    assert body["detail"] == "Rover 0 position (5, 5) is outside the plateau (3, 3)"
+
+    # Repository is not modified
+    try:
+        repo.load()
+        raise AssertionError("Expected KeyError - no session should be stored")
+    except KeyError:
+        pass

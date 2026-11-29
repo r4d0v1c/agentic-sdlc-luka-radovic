@@ -1,7 +1,12 @@
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
-from src.mission.domain import OverlappingRoversError, Rover, Session
+from src.mission.domain import (
+    OverlappingRoversError,
+    Rover,
+    RoverOutOfBoundsError,
+    Session,
+)
 from src.mission.repository import InMemorySessionRepository, SessionRepository
 
 app = FastAPI()
@@ -26,27 +31,50 @@ def overlapping_rovers_handler(request, exc: OverlappingRoversError):
     )
 
 
+@app.exception_handler(RoverOutOfBoundsError)
+def rover_out_of_bounds_handler(request, exc: RoverOutOfBoundsError):
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "ROVER_OUT_OF_BOUNDS",
+            "detail": str(exc),
+        },
+    )
+
+
 @app.post("/api/v1/session")
 def create_session(
     body: dict,
     repo: SessionRepository = Depends(get_repository),
 ) -> dict:
-    """Create the active session (MISSION-BE-001.1-S1, S2, S3)."""
+    """Create the active session (MISSION-BE-001.1-S1 through S4)."""
+    plateau = body["plateau"]
     rovers = [Rover(x=r["x"], y=r["y"], heading=r["heading"]) for r in body["rovers"]]
+
+    for index, rover in enumerate(rovers):
+        if (
+            rover.x > plateau["width"]
+            or rover.y > plateau["height"]
+            or rover.x < 0
+            or rover.y < 0
+        ):
+            raise RoverOutOfBoundsError(
+                index, rover.x, rover.y, plateau["width"], plateau["height"]
+            )
 
     positions = [(r.x, r.y) for r in rovers]
     if len(positions) != len(set(positions)):
         raise OverlappingRoversError()
 
     session = Session(
-        plateau=body["plateau"],
+        plateau=plateau,
         initial_rovers=list(rovers),
         rovers=list(rovers),
         history=[],
     )
     repo.save(session)
     return {
-        "plateau": body["plateau"],
+        "plateau": plateau,
         "rovers": body["rovers"],
         "history": [],
     }
