@@ -3,12 +3,6 @@ from fastapi.testclient import TestClient
 from src.mission.repository import InMemorySessionRepository
 
 
-def get_client():
-    from src.mission.app import app
-
-    return TestClient(app)
-
-
 def make_client_with_repo():
     """Return (TestClient, repo) with a fresh isolated repository."""
     from src.mission.app import app, get_repository
@@ -21,7 +15,7 @@ def make_client_with_repo():
 
 def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_created_with_empty_history():
     """MISSION-BE-001.1-S1: Endpoint creates session and returns confirmed state."""
-    client = get_client()
+    client, repo = make_client_with_repo()
 
     # GIVEN
     request_body = {
@@ -47,9 +41,7 @@ def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_cre
 
     # The repository stores a Session where initial_rovers equals rovers
     # and history is empty (third THEN of the scenario)
-    from src.mission.app import get_repository
-
-    session = get_repository().load()
+    session = repo.load()
     assert session.initial_rovers == session.rovers
     assert session.rovers[0].x == 1
     assert session.rovers[0].y == 2
