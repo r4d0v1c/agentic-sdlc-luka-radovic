@@ -141,3 +141,67 @@ def test_mission_be_001_1_s4_given_rover_outside_plateau_when_post_session_then_
         )
     except SessionNotFoundError:
         pass
+
+
+def test_mission_be_001_1_schema_given_rover_without_heading_when_post_session_then_422_and_session_not_created(
+    client_with_repo,
+):
+    """MISSION-BE-001.1 (Chapter 8.2): schema validation rejects an incomplete rover with 422."""
+    client, repo = client_with_repo
+
+    # GIVEN: the second rover has no heading
+    request_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [{"x": 1, "y": 2, "heading": "N"}, {"x": 3, "y": 3}],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/session", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    try:
+        repo.load()
+        raise AssertionError(
+            "Expected SessionNotFoundError - no session should be stored"
+        )
+    except SessionNotFoundError:
+        pass
+
+
+def test_mission_be_001_1_schema_given_rover_with_null_coordinates_when_post_session_then_422(
+    client_with_repo,
+):
+    """MISSION-BE-001.1 (Chapter 8.2): schema validation rejects null coordinates with 422."""
+    client, _repo = client_with_repo
+
+    # GIVEN: an empty form field is serialized by the frontend as null coordinates
+    request_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [{"x": None, "y": None, "heading": "N"}],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/session", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+
+
+def test_mission_be_001_1_schema_given_lowercase_heading_when_post_session_then_422(
+    client_with_repo,
+):
+    """MISSION-BE-001.1 (Chapter 8.2): the heading must be one of N, E, S, W."""
+    client, _repo = client_with_repo
+
+    # GIVEN
+    request_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [{"x": 1, "y": 2, "heading": "n"}],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/session", json=request_body)
+
+    # THEN
+    assert response.status_code == 422

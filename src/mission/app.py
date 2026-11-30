@@ -1,9 +1,11 @@
 import logging
 import os
 from contextlib import asynccontextmanager
+from typing import Literal
 
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from src.mission.domain import (
     OverlappingRoversError,
@@ -15,6 +17,22 @@ from src.mission.domain import (
 from src.mission.repository import InMemorySessionRepository, SessionRepository
 
 logger = logging.getLogger(__name__)
+
+
+class PlateauSchema(BaseModel):
+    width: int
+    height: int
+
+
+class RoverSchema(BaseModel):
+    x: int
+    y: int
+    heading: Literal["N", "E", "S", "W"]
+
+
+class SessionRequestSchema(BaseModel):
+    plateau: PlateauSchema
+    rovers: list[RoverSchema]
 
 
 def configure_logging() -> None:
@@ -85,12 +103,12 @@ def get_history(
 
 @app.post("/api/v1/session")
 def create_session(
-    body: dict,
+    body: SessionRequestSchema,
     repo: SessionRepository = Depends(get_repository),
 ) -> dict:
     """Create the active session (MISSION-BE-001.1-S1 through S4)."""
-    plateau = body["plateau"]
-    rovers = [Rover(x=r["x"], y=r["y"], heading=r["heading"]) for r in body["rovers"]]
+    plateau = body.plateau.model_dump()
+    rovers = [Rover(x=r.x, y=r.y, heading=r.heading) for r in body.rovers]
 
     for index, rover in enumerate(rovers):
         if (
@@ -117,6 +135,6 @@ def create_session(
     logger.info("Session created")
     return {
         "plateau": plateau,
-        "rovers": body["rovers"],
+        "rovers": [r.model_dump() for r in body.rovers],
         "history": [],
     }
