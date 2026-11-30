@@ -14,3 +14,16 @@ export class ApiError extends Error {
     this.name = "ApiError";
   }
 }
+
+export function createHttpClient(fetchFn: typeof fetch): SessionApi {
+  return {
+    async createSession(request) {
+      const response = await fetchFn("/api/v1/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+      });
+      return response.json();
+    },
+  };
+}
