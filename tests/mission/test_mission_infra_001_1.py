@@ -125,3 +125,22 @@ def test_mission_infra_001_1_s2_given_running_stack_when_direct_mission_port_req
     assert (
         "ports:" not in mission_block
     ), "mission service block must not contain a ports: key"
+
+
+def test_mission_infra_001_1_cors_given_frontend_on_port_3000_when_gateway_configured_then_allows_that_origin_and_answers_preflight():
+    """MISSION-INFRA-001.1 (gap): the SPA on :3000 calls the gateway on :8080.
+
+    Chapter 7.1 and 7.2 place the browser calls across two origins, so the
+    gateway must send CORS headers and answer the OPTIONS preflight that a
+    JSON POST triggers. Static assertion on gateway/nginx.conf.
+    """
+    # GIVEN
+    nginx = _gateway_config()
+
+    # WHEN / THEN
+    assert 'Access-Control-Allow-Origin "http://localhost:3000"' in nginx
+    assert "Access-Control-Allow-Methods" in nginx
+    assert "Access-Control-Allow-Headers" in nginx
+    assert "Content-Type" in nginx
+    assert "$request_method = OPTIONS" in nginx
+    assert "return 204" in nginx
