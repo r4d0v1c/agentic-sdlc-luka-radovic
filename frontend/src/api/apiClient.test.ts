@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createHttpClient } from "./apiClient";
+import { ApiError, createHttpClient } from "./apiClient";
 
 describe("MISSION-FE-001.1 API Client (Chapter 5.2, 8.3)", () => {
   it("MISSION-FE-001.1-API: given a 200 response when createSession is called then it POSTs the request as JSON to /api/v1/session and returns the confirmed session", async () => {
@@ -31,5 +31,36 @@ describe("MISSION-FE-001.1 API Client (Chapter 5.2, 8.3)", () => {
       body: JSON.stringify(request),
     });
     expect(session).toEqual(confirmed);
+  });
+
+  it("MISSION-FE-001.1-API: given a 422 response with error and detail when createSession is called then it rejects with an ApiError carrying status, code and detail", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        error: "OVERLAPPING_ROVERS",
+        detail: "Two or more rovers share the same initial cell",
+      }),
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.createSession({
+      plateau: { width: 5, height: 5 },
+      rovers: [
+        { x: 2, y: 2, heading: "N" },
+        { x: 2, y: 2, heading: "E" },
+      ],
+    });
+
+    // THEN
+    await expect(result).rejects.toMatchObject({
+      name: "ApiError",
+      status: 422,
+      code: "OVERLAPPING_ROVERS",
+      message: "Two or more rovers share the same initial cell",
+    });
+    await expect(result).rejects.toBeInstanceOf(ApiError);
   });
 });

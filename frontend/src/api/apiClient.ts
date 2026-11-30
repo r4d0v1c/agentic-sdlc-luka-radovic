@@ -23,7 +23,11 @@ export function createHttpClient(fetchFn: typeof fetch): SessionApi {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
-      return response.json();
+      const body = await response.json();
+      if (!response.ok) {
+        throw new ApiError(response.status, body.error, body.detail);
+      }
+      return body;
     },
   };
 }
