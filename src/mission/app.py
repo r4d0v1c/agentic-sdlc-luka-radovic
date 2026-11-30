@@ -20,7 +20,11 @@ logger = logging.getLogger(__name__)
 def configure_logging() -> None:
     """Configure logging level from the LOG_LEVEL environment variable."""
     level = os.environ.get("LOG_LEVEL", "INFO").upper()
-    logging.basicConfig(level=getattr(logging, level, logging.INFO))
+    numeric = getattr(logging, level, logging.INFO)
+    logging.basicConfig(level=numeric)
+    # Set directly on this module's logger so the level takes effect even
+    # when basicConfig is a no-op (already called) in the test environment.
+    logging.getLogger(__name__).setLevel(numeric)
 
 
 @asynccontextmanager
