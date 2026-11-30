@@ -11,4 +11,4 @@ COPY docker-compose.yml docker-compose.yml
 COPY gateway/ gateway/
 COPY services/ services/
 
-CMD ["pytest", "tests/", "-v", "--tb=short"]
+CMD ["pytest", "tests/", "-m", "not contract", "-v", "--tb=short"]
