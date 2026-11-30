@@ -29,7 +29,7 @@ export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
     try {
       const session = await client.createSession({
         plateau: parsePlateau(plateauText),
-        rovers: roverTexts.map(parseRover),
+        rovers: roverTexts.filter((text) => text.trim() !== "").map(parseRover),
       });
       setError(null);
       onSessionCreated(session);

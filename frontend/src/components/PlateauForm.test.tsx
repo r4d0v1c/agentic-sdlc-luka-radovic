@@ -74,4 +74,23 @@ describe("MISSION-FE-001.1", () => {
     expect(screen.getByLabelText("Rover 0")).toHaveValue("5 5 N");
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
+
+  it("MISSION-FE-001.1-blank: given an unused empty rover field when the player submits then the API client is called without that rover", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({});
+    render(<PlateauForm client={{ createSession }} onSessionCreated={vi.fn()} />);
+
+    // WHEN: Rover 1 is added but left empty
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // THEN
+    expect(createSession).toHaveBeenCalledWith({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 1, y: 2, heading: "N" }],
+    });
+  });
 });
