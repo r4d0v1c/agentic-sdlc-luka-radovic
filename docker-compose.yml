@@ -26,3 +26,14 @@ services:
       - SIMULATION_SERVICE_URL=http://simulation:8002
       - UVICORN_HOST=0.0.0.0
       - UVICORN_PORT=8000
+
+  frontend:
+    build:
+      context: ./frontend
+      target: runtime
+    ports:
+      - "3000:80"
+    networks:
+      - mars-rover-net
+    depends_on:
+      - gateway
