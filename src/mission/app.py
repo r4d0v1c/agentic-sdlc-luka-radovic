@@ -42,6 +42,15 @@ def rover_out_of_bounds_handler(request, exc: RoverOutOfBoundsError):
     )
 
 
+@app.get("/api/v1/session/history")
+def get_history(
+    repo: SessionRepository = Depends(get_repository),
+) -> dict:
+    """Return the full step history for the active session (MISSION-INFRA-001.2-S1)."""
+    session = repo.load()
+    return {"history": session.history}
+
+
 @app.post("/api/v1/session")
 def create_session(
     body: dict,
