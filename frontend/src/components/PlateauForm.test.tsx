@@ -10,7 +10,7 @@ describe("MISSION-FE-001.1", () => {
     // GIVEN
     const user = userEvent.setup();
     const createSession = vi.fn().mockResolvedValue({});
-    render(<PlateauForm client={{ createSession }} />);
+    render(<PlateauForm client={{ createSession }} onSessionCreated={vi.fn()} />);
 
     // WHEN
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -37,7 +37,7 @@ describe("MISSION-FE-001.1", () => {
       .mockRejectedValue(
         new ApiError(422, "OVERLAPPING_ROVERS", "Two or more rovers share the same initial cell"),
       );
-    render(<PlateauForm client={{ createSession }} />);
+    render(<PlateauForm client={{ createSession }} onSessionCreated={vi.fn()} />);
 
     // WHEN
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -61,7 +61,7 @@ describe("MISSION-FE-001.1", () => {
     const createSession = vi
       .fn()
       .mockRejectedValue(new ApiError(422, "ROVER_OUT_OF_BOUNDS", detail));
-    render(<PlateauForm client={{ createSession }} />);
+    render(<PlateauForm client={{ createSession }} onSessionCreated={vi.fn()} />);
 
     // WHEN
     await user.type(screen.getByLabelText("Plateau"), "3 3");

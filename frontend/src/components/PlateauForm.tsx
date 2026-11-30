@@ -7,12 +7,19 @@ export interface SessionRequest {
   rovers: Rover[];
 }
 
+export interface Session {
+  plateau: Plateau;
+  rovers: Rover[];
+  history: unknown[];
+}
+
 export interface SessionApi {
-  createSession(request: SessionRequest): Promise<unknown>;
+  createSession(request: SessionRequest): Promise<Session>;
 }
 
 interface PlateauFormProps {
   client: SessionApi;
+  onSessionCreated: (session: Session) => void;
 }
 
 function parsePlateau(text: string): Plateau {
@@ -25,7 +32,7 @@ function parseRover(text: string): Rover {
   return { x: Number(x), y: Number(y), heading: heading as Heading };
 }
 
-export function PlateauForm({ client }: PlateauFormProps) {
+export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
   const [plateauText, setPlateauText] = useState("");
   const [roverTexts, setRoverTexts] = useState([""]);
 
@@ -34,11 +41,12 @@ export function PlateauForm({ client }: PlateauFormProps) {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     try {
-      await client.createSession({
+      const session = await client.createSession({
         plateau: parsePlateau(plateauText),
         rovers: roverTexts.map(parseRover),
       });
       setError(null);
+      onSessionCreated(session);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
