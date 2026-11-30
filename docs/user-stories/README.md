@@ -41,6 +41,8 @@ Core functionality coverage: ~80% of 80% target
 Supporting stories approved: 3/7 (COMMAND-STORY-001, COMMAND-STORY-002, SIMULATION-STORY-002)
 ```
 
+**Note**: Test execution in Docker is defined once in MISSION-INFRA-001.5 (mission.md) and applies to all three backend services. COMMAND and SIMULATION bundles reference it by ID and do not redefine it.
+
 ---
 
 ## Core path prerequisites

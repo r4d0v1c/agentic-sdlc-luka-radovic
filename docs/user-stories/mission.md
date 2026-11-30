@@ -277,17 +277,18 @@ SO THAT subsequent command and history requests operate on a consistent, correct
 
 ### Infrastructure Stories
 
+The deployment, state, events and logging sub-stories are defined above (MISSION-INFRA-001.1 to MISSION-INFRA-001.4). MISSION-INFRA-001.5 (test execution in Docker) is the shared test execution story: it is defined once here and referenced by the COMMAND and SIMULATION bundles.
+
 #### MISSION-INFRA-001.1: Deploy the Mission Service container
 
 **Parent**: MISSION-STORY-001
 **Service**: Mission Service (`mission`)
 **Architecture references**:
-* Chapter 7.1 (07-deployment-view.md): Containers and port mapping; `mission` Compose service, internal port 8000, not published to host; lists Dockerfile as `mission/Dockerfile`
-* Chapter 7.3 (07-deployment-view.md): Microservice-to-container mapping; lists Dockerfile as `services/mission/Dockerfile`
+* Chapter 7.1 (07-deployment-view.md): Containers and port mapping; `mission` Compose service, internal port 8000, not published to host; Dockerfile listed as `services/mission/Dockerfile` with repository root as build context
+* Chapter 7.3 (07-deployment-view.md): Microservice-to-container mapping; Dockerfile `services/mission/Dockerfile`, source `src/mission/`, tests `tests/mission/`; repository root used as build context (ADR-010)
 * Chapter 8.5 (08-cross-cutting-concepts.md): Environment variables `LOG_LEVEL`, `COMMAND_SERVICE_URL`, `SIMULATION_SERVICE_URL`, `UVICORN_HOST`, `UVICORN_PORT`
 * ADR-004 (09-architecture-decisions.md): Docker Compose for local orchestration; base image `python:3.12-slim`, uvicorn
-
-**Gap**: Chapter 7.1 and Chapter 7.3 give different Dockerfile paths for the Mission Service (`mission/Dockerfile` vs `services/mission/Dockerfile`). The correct path must be confirmed and the architecture corrected to be consistent.
+* ADR-010 (09-architecture-decisions.md): Root `src/` and `tests/` layout; service runtime Dockerfiles at `services/<name>/Dockerfile`, repository root as build context
 
 AS A Developer
 I WANT the Mission Service to run as a Docker Compose service named `mission` on the internal network at `mission:8000`
@@ -298,7 +299,7 @@ SO THAT the API Gateway can route `/api/v1/session*` requests to it and no port 
 **Scenario ID**: MISSION-INFRA-001.1-S1
 
 **GIVEN**
-* `docker-compose.yml` defines the `mission` service with image built from the Dockerfile (path to be confirmed per Gap above), internal port 8000, and environment variables `LOG_LEVEL=INFO`, `COMMAND_SERVICE_URL=http://command:8001`, `SIMULATION_SERVICE_URL=http://simulation:8002`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8000`
+* `docker-compose.yml` defines the `mission` service with image built from `services/mission/Dockerfile` using the repository root as build context, internal port 8000, and environment variables `LOG_LEVEL=INFO`, `COMMAND_SERVICE_URL=http://command:8001`, `SIMULATION_SERVICE_URL=http://simulation:8002`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8000`
 * Assumption: Request body `{ "plateau": { "width": 5, "height": 5 }, "rovers": [{ "x": 1, "y": 2, "heading": "N" }] }` is used for the probe call (field names are not specified by the architecture)
 
 **WHEN**
@@ -438,13 +439,85 @@ SO THAT I can observe system behaviour using `docker compose logs mission` witho
 
 ---
 
+#### MISSION-INFRA-001.5: Test execution in Docker
+
+**Parent**: MISSION-STORY-001
+**Service**: kata-tests image (built from `Dockerfile` at the repository root)
+**Architecture references**:
+* `Dockerfile` (repository root): base image `python:3.12-slim`; installs `pytest==8.3.5` inline via `RUN pip install --no-cache-dir pytest==8.3.5`; `COPY src/ src/`; `COPY tests/ tests/`; `CMD ["pytest", "tests/", "-v", "--tb=short"]`
+* `.github/workflows/ci.yml` (`build` job): `docker build -t kata-tests .`; `test` job: `docker run --rm kata-tests` (image is loaded from the artifact saved by the `build` job)
+* ADR-001 (09-architecture-decisions.md): Python 3.12+ as the backend language; all three services share `pytest` tooling and the same base image
+* ADR-007 (09-architecture-decisions.md): pytest as the testing tool; domain unit tests have no framework dependencies; amended by ADR-010 so tests live in `tests/<service>/` at the repository root
+* ADR-010 (09-architecture-decisions.md): Root `src/` and `tests/` layout; all unit and in-process integration tests run via `docker run --rm kata-tests` (`pytest tests/ -m "not contract"`); per-service test selection available as `pytest tests/mission/`, `pytest tests/command/`, `pytest tests/simulation/`; contract tests live in `tests/contract/` and are excluded from the default run
+* Chapter 7.3 (07-deployment-view.md): Test image `kata-tests`; default run `pytest tests/ -m "not contract"`; test locations `tests/mission/`, `tests/command/`, `tests/simulation/`, `tests/contract/`
+* Chapter 8.6 (08-cross-cutting-concepts.md): Domain unit tests use `pytest`; service integration tests use `pytest` and FastAPI `TestClient`; contract tests run on demand against a live stack; domain layer has no dependency on FastAPI, `httpx`, or infrastructure
+* Chapter 10.1 (10-quality-requirements.md): Testability row - Measurable Threshold: overall line coverage >= 80% per service
+* Chapter 10.2 (10-quality-requirements.md): QS-04 - Stimulus: developer runs `pytest tests/simulation/` on a machine with Python 3.12 and no Docker daemon running; Measure: test suite completes in under 5 seconds; zero imports of `fastapi`, `httpx`, or `docker` in the domain test modules
+
+**Gap**: The current Dockerfile CMD is `pytest tests/ -v --tb=short`, but ADR-010 and Chapter 7.3 specify the default run as `pytest tests/ -m "not contract"` to deselect contract tests once they exist. The CMD (or a `pytest.ini` / `pyproject.toml` marker configuration) must be aligned to `pytest tests/ -v --tb=short -m "not contract"` (or equivalent) before contract tests are added, otherwise contract tests will run inside `kata-tests` and fail due to missing live services. Recommendation: decide whether to update the CMD or add a `pyproject.toml` `addopts` entry before contract tests are written.
+
+AS A Developer
+I WANT the Docker image to build successfully with all test dependencies installed and to run the full pytest suite (excluding contract tests) when started with `docker run --rm kata-tests`
+SO THAT the test suite is reproducible on any machine with Docker and no local Python installation is required
+
+##### SCENARIO 1: Docker image builds with pytest installed
+
+**Scenario ID**: MISSION-INFRA-001.5-S1
+
+**GIVEN**
+* The repository root contains the `Dockerfile` (base image `python:3.12-slim`, `RUN pip install --no-cache-dir pytest==8.3.5`, `COPY src/ src/`, `COPY tests/ tests/`, `CMD ["pytest", "tests/", "-v", "--tb=short"]`)
+* `src/` and `tests/` both exist in the repository (the `COPY` instructions require both source directories to be present; `tests/` additionally requires at least one test file for scenario 3 to pass)
+
+**WHEN**
+* `docker build -t kata-tests .` is run from the repository root
+
+**THEN**
+* The build completes with exit code 0
+* The image layer for `RUN pip install --no-cache-dir pytest==8.3.5` succeeds and `pytest` is importable inside the image
+* The image layers for `COPY src/ src/` and `COPY tests/ tests/` succeed; both directories are present at `/app/src/` and `/app/tests/` inside the image
+
+##### SCENARIO 2: pytest is discoverable at the expected path inside the image
+
+**Scenario ID**: MISSION-INFRA-001.5-S2
+
+**GIVEN**
+* The `kata-tests` image has been built successfully (MISSION-INFRA-001.5-S1 passes)
+
+**WHEN**
+* `docker run --rm kata-tests pytest --collect-only tests/` is run
+
+**THEN**
+* The command exits with code 0
+* At least one test item is printed in the collection output, confirming pytest discovers tests under `tests/`
+* No `ModuleNotFoundError` or `ImportError` appears in the output
+
+##### SCENARIO 3: `docker run --rm kata-tests` runs pytest and exits with code 0
+
+**Scenario ID**: MISSION-INFRA-001.5-S3
+
+**GIVEN**
+* The `kata-tests` image has been built successfully
+* `tests/` contains at least one test file with at least one passing test
+* No test in `tests/` is failing
+
+**WHEN**
+* `docker run --rm kata-tests` is run (this invokes `CMD ["pytest", "tests/", "-v", "--tb=short"]`)
+
+**THEN**
+* pytest runs and prints a summary line such as `N passed` where N >= 1
+* The container exits with code 0
+* No `ERROR` or `FAILED` lines appear in the pytest output
+
+---
+
 ### Implementation Order
 
-1. MISSION-INFRA-001.1: Deploy Mission Service container (Docker Compose, ports, env vars; resolve Dockerfile path gap)
+1. MISSION-INFRA-001.1: Deploy Mission Service container (Docker Compose, `services/mission/Dockerfile`, repository root build context, ports, env vars)
 2. MISSION-INFRA-001.2: Implement InMemorySessionRepository and SessionRepository port
 3. MISSION-INFRA-001.3: Confirm no event bus (verify Docker Compose service count)
 4. MISSION-INFRA-001.4: Configure logging and confirm stdout output
-5. MISSION-BE-001.1: Implement `POST /api/v1/session` endpoint with domain validation (overlap and out-of-bounds)
-6. MISSION-FE-001.1: Implement Plateau Form with API Client call and error display (overlap, out-of-bounds)
-7. MISSION-FE-001.2: Implement Grid View rendering initial rover positions
-8. MISSION-STORY-001 end-to-end verification: Player submits Plateau Form, Mission Service creates session, Grid View renders initial positions (MISSION-STORY-001-S1)
+5. MISSION-INFRA-001.5: Confirm test execution in Docker (build `kata-tests` image, verify pytest discovery, verify `docker run --rm kata-tests` exits 0)
+6. MISSION-BE-001.1: Implement `POST /api/v1/session` endpoint with domain validation (overlap and out-of-bounds)
+7. MISSION-FE-001.1: Implement Plateau Form with API Client call and error display (overlap, out-of-bounds)
+8. MISSION-FE-001.2: Implement Grid View rendering initial rover positions
+9. MISSION-STORY-001 end-to-end verification: Player submits Plateau Form, Mission Service creates session, Grid View renders initial positions (MISSION-STORY-001-S1)

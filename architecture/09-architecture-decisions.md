@@ -155,7 +155,7 @@ Use `pytest` for all Python tests, FastAPI's `TestClient` for in-process API int
 - Alternatives considered: `unittest` (verbose compared to pytest), Jest (requires additional Babel/ts-jest configuration when using Vite; Vitest is the natural choice), Cypress/Playwright (end-to-end tests are valuable but out of scope for the kata's TDD layer).
 
 **Consequences:**
-- Each service has its own `tests/` directory and `pytest` configuration.
+- Each service has its own `tests/` directory and `pytest` configuration. *(Amended by ADR-010: the `tests/` directories live under `tests/<service>/` at the repository root, not inside each service folder.)*
 - The domain layer of each service must have zero framework dependencies so it can be tested with `pytest` alone.
 - Frontend tests run with `vitest run`; they do not require a browser or Docker.
 
@@ -179,7 +179,7 @@ Decompose the backend into three independently deployable microservices, one per
 - Alternatives considered: modular monolith (bounded contexts as Python packages inside one process, simpler operationally, but boundaries are only enforced by convention and the architecture assignment requires microservices); serverless functions (prohibited by constraint).
 
 **Consequences:**
-- Each service has its own `Dockerfile`, `requirements.txt`, and test suite.
+- Each service has its own `Dockerfile`, `requirements.txt`, and test suite. *(Amended by ADR-010: source code lives in `src/<service>/` and tests in `tests/<service>/` at the repository root; runtime Dockerfiles remain per service.)*
 - No Python types are shared between services; the HTTP contract is the integration point.
 - The Mission Service must handle downstream unavailability gracefully (503/502 responses, as defined in Chapter 8).
 
@@ -206,3 +206,29 @@ Use synchronous HTTP/JSON calls (via `httpx`) for all inter-service communicatio
 - If the Command Service or Simulation Service is unavailable, the Mission Service returns an error immediately (503/502); there is no retry queue or dead-letter handling.
 - All inter-service calls are synchronous and blocking within the request-response cycle.
 - Adding asynchronous behaviour in the future would require introducing a broker and reworking the Mission Service's execution loop, which is an accepted future cost.
+
+---
+
+## ADR-010: Root `src/` and `tests/` layout, tests run in one Docker image
+
+**Status:** Accepted
+
+**Context:**
+The repository must satisfy two structural demands at once. The three backend microservices (mission, command, simulation) still run as separate containers, so each needs its own runtime Dockerfile and build context. However, the project's CI pipeline expects a single root `Dockerfile` that builds one image running the full test suite in one `pytest` invocation. A `services/<name>/` layout with per-service tests and multiple test commands does not fit that pipeline. ADR-007 and ADR-008 were written assuming tests live inside each service folder, which conflicts with this requirement.
+
+**Decision:**
+Place all backend source code in `src/<service>/` and all backend tests in `tests/<service>/` at the repository root (`src/mission`, `src/command`, `src/simulation`; `tests/mission`, `tests/command`, `tests/simulation`). Contract tests live in `tests/contract/` and are excluded from the default `kata-tests` run. Add one root `Dockerfile` that builds the image `kata-tests`, which runs all unit and in-process integration tests with `docker run --rm kata-tests` (`pytest tests/ -m "not contract"`). The three services still run as separate containers; their runtime Dockerfiles stay per service (Chapter 7.3 locations) and are built with the repository root as build context.
+
+**Rationale:**
+- The project's CI pipeline uses one root Dockerfile and one pytest run; a `src/` + `tests/` layout at the repository root supports that directly with a single `COPY src/ tests/` and a single `pytest` entry point.
+- Test placement mirrors source placement (`tests/<service>/` for `src/<service>/`), so each service's tests remain discoverable and separable even though they are collected in one run.
+- Runtime images stay independent: each service keeps its own Dockerfile and requirements, preserving the microservice deployment units required by ADR-008 and ADR-004.
+- Assumption: each service's `requirements.txt` lives at `src/<service>/requirements.txt`; the root `kata-tests` image copies all three and installs a union of test dependencies (pytest, httpx, and FastAPI for `TestClient` integration tests); no production dependencies are installed that are not needed for testing.
+- Alternatives considered: `services/<name>/` layout with per-service `tests/` and per-service pytest configurations (rejected: the project's CI pipeline uses one root Dockerfile and one pytest run, so multiple test entry points would require pipeline changes we do not control); a monorepo with a separate `tests/` repository (rejected: tests must live next to the code they cover for TDD workflow reasons).
+
+**Consequences:**
+- One additional Dockerfile exists at the repository root (`kata-tests` image) alongside the per-service runtime Dockerfiles; both must be kept in sync with the dependency manifest.
+- ADR-007 is amended: the per-service `tests/` directories now live under `tests/<service>/` at the repository root rather than inside a service folder.
+- ADR-008 is amended: source and tests are centralised under `src/` and `tests/`, but each service keeps its own runtime Dockerfile and `requirements.txt` (at `src/<service>/requirements.txt`).
+- All unit and in-process integration tests run in one image and one `pytest` invocation (`pytest tests/ -m "not contract"`), so a failing test in one service blocks the whole run; contract tests run separately on demand; per-service test selection remains possible locally via `pytest tests/<service>/`.
+- Service runtime Dockerfiles must use the repository root as build context (they copy from `src/<service>/`), which slightly increases each build context size.
