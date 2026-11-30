@@ -1,0 +1,66 @@
+import { type FormEvent, useState } from "react";
+
+import type { Heading, Plateau, Rover } from "./GridView";
+
+export interface SessionRequest {
+  plateau: Plateau;
+  rovers: Rover[];
+}
+
+export interface SessionApi {
+  createSession(request: SessionRequest): Promise<unknown>;
+}
+
+interface PlateauFormProps {
+  client: SessionApi;
+}
+
+function parsePlateau(text: string): Plateau {
+  const [width, height] = text.trim().split(/\s+/).map(Number);
+  return { width, height };
+}
+
+function parseRover(text: string): Rover {
+  const [x, y, heading] = text.trim().split(/\s+/);
+  return { x: Number(x), y: Number(y), heading: heading as Heading };
+}
+
+export function PlateauForm({ client }: PlateauFormProps) {
+  const [plateauText, setPlateauText] = useState("");
+  const [roverTexts, setRoverTexts] = useState([""]);
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    void client.createSession({
+      plateau: parsePlateau(plateauText),
+      rovers: roverTexts.map(parseRover),
+    });
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <label htmlFor="plateau">Plateau</label>
+      <input
+        id="plateau"
+        value={plateauText}
+        onChange={(e) => setPlateauText(e.target.value)}
+      />
+      {roverTexts.map((text, index) => (
+        <div key={index}>
+          <label htmlFor={`rover-${index}`}>{`Rover ${index}`}</label>
+          <input
+            id={`rover-${index}`}
+            value={text}
+            onChange={(e) =>
+              setRoverTexts(roverTexts.map((t, i) => (i === index ? e.target.value : t)))
+            }
+          />
+        </div>
+      ))}
+      <button type="button" onClick={() => setRoverTexts([...roverTexts, ""])}>
+        Add rover
+      </button>
+      <button type="submit">Submit</button>
+    </form>
+  );
+}
