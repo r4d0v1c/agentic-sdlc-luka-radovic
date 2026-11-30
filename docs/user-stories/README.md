@@ -21,7 +21,7 @@
 
 | ID | Title | Domain | Features | Priority | Status | File |
 |----|-------|--------|----------|----------|--------|------|
-| MISSION-STORY-001 | Create a session | MISSION | F-1, F-2, F-6 | Core | Approved | [mission.md](mission.md) |
+| MISSION-STORY-001 | Create a session | MISSION | F-1, F-2, F-6 | Core | Implemented | [mission.md](mission.md) |
 | COMMAND-STORY-001 | Submit a command string | COMMAND | F-3 | Supporting | Approved | [command.md](command.md) |
 | SIMULATION-STORY-001 | Rover turns and moves, final position reported | SIMULATION | F-3, F-5, F-6 | Core | Approved | [simulation.md](simulation.md) |
 | COMMAND-STORY-002 | Reject unknown command characters | COMMAND | F-3 | Supporting | Approved | [command.md](command.md) |
