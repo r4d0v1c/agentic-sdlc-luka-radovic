@@ -53,4 +53,25 @@ describe("MISSION-FE-001.1", () => {
     expect(screen.getByLabelText("Plateau")).toHaveValue("5 5");
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
+
+  it("MISSION-FE-001.1-S3: given the API rejects an out of bounds rover when the player submits Rover 0 at 5 5 N on plateau 3 3 then the form shows the detail text and stays open", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const detail = "Rover 0 position (5, 5) is outside the plateau (3, 3)";
+    const createSession = vi
+      .fn()
+      .mockRejectedValue(new ApiError(422, "ROVER_OUT_OF_BOUNDS", detail));
+    render(<PlateauForm client={{ createSession }} />);
+
+    // WHEN
+    await user.type(screen.getByLabelText("Plateau"), "3 3");
+    await user.type(screen.getByLabelText("Rover 0"), "5 5 N");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // THEN
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+    expect(screen.getByLabelText("Plateau")).toHaveValue("3 3");
+    expect(screen.getByLabelText("Rover 0")).toHaveValue("5 5 N");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+  });
 });
