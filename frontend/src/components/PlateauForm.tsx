@@ -29,12 +29,19 @@ export function PlateauForm({ client }: PlateauFormProps) {
   const [plateauText, setPlateauText] = useState("");
   const [roverTexts, setRoverTexts] = useState([""]);
 
-  function handleSubmit(event: FormEvent) {
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    void client.createSession({
-      plateau: parsePlateau(plateauText),
-      rovers: roverTexts.map(parseRover),
-    });
+    try {
+      await client.createSession({
+        plateau: parsePlateau(plateauText),
+        rovers: roverTexts.map(parseRover),
+      });
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }
 
   return (
@@ -61,6 +68,7 @@ export function PlateauForm({ client }: PlateauFormProps) {
         Add rover
       </button>
       <button type="submit">Submit</button>
+      {error && <p role="alert">{error}</p>}
     </form>
   );
 }

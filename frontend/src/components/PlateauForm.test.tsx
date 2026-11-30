@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "../api/apiClient";
 import { PlateauForm } from "./PlateauForm";
 
 describe("MISSION-FE-001.1", () => {
@@ -26,5 +27,30 @@ describe("MISSION-FE-001.1", () => {
         { x: 3, y: 3, heading: "E" },
       ],
     });
+  });
+
+  it("MISSION-FE-001.1-S2: given the API rejects overlapping rovers when the player submits two rovers at the same cell then the form shows the detail text and stays open", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const createSession = vi
+      .fn()
+      .mockRejectedValue(
+        new ApiError(422, "OVERLAPPING_ROVERS", "Two or more rovers share the same initial cell"),
+      );
+    render(<PlateauForm client={{ createSession }} />);
+
+    // WHEN
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "2 2 E");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // THEN
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Two or more rovers share the same initial cell",
+    );
+    expect(screen.getByLabelText("Plateau")).toHaveValue("5 5");
+    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
 });
