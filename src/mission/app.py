@@ -1,3 +1,7 @@
+import logging
+import os
+from contextlib import asynccontextmanager
+
 from fastapi import Depends, FastAPI
 from fastapi.responses import JSONResponse
 
@@ -10,7 +14,22 @@ from src.mission.domain import (
 )
 from src.mission.repository import InMemorySessionRepository, SessionRepository
 
-app = FastAPI()
+logger = logging.getLogger(__name__)
+
+
+def configure_logging() -> None:
+    """Configure logging level from the LOG_LEVEL environment variable."""
+    level = os.environ.get("LOG_LEVEL", "INFO").upper()
+    logging.basicConfig(level=getattr(logging, level, logging.INFO))
+
+
+@asynccontextmanager
+async def lifespan(fastapi_app: FastAPI):
+    configure_logging()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 # Module-level singleton - the real repository used in production.
 _repository = InMemorySessionRepository()
@@ -91,6 +110,7 @@ def create_session(
         history=[],
     )
     repo.save(session)
+    logger.info("Session created")
     return {
         "plateau": plateau,
         "rovers": body["rovers"],
