@@ -21,6 +21,10 @@ class RoverOutOfBoundsError(Exception):
         super().__init__(message)
 
 
+class SessionNotFoundError(Exception):
+    """Raised when no active session exists in the repository."""
+
+
 @dataclass(frozen=True)
 class Rover:
     x: int

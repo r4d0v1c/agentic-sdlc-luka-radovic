@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from src.mission.domain import Session
+from src.mission.domain import Session, SessionNotFoundError
 
 
 class SessionRepository(ABC):
@@ -19,7 +19,7 @@ class InMemorySessionRepository(SessionRepository):
 
     def load(self) -> Session:
         if self._session is None:
-            raise KeyError("No active session")
+            raise SessionNotFoundError("No active session")
         return self._session
 
     def save(self, session: Session) -> None:

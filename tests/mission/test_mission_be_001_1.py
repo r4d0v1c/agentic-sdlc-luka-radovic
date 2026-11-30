@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from src.mission.domain import SessionNotFoundError
 from src.mission.repository import InMemorySessionRepository
 
 
@@ -111,8 +112,10 @@ def test_mission_be_001_1_s3_given_overlapping_rovers_when_post_session_then_422
     # Repository is not modified
     try:
         repo.load()
-        raise AssertionError("Expected KeyError - no session should be stored")
-    except KeyError:
+        raise AssertionError(
+            "Expected SessionNotFoundError - no session should be stored"
+        )
+    except SessionNotFoundError:
         pass
 
 
@@ -138,6 +141,8 @@ def test_mission_be_001_1_s4_given_rover_outside_plateau_when_post_session_then_
     # Repository is not modified
     try:
         repo.load()
-        raise AssertionError("Expected KeyError - no session should be stored")
-    except KeyError:
+        raise AssertionError(
+            "Expected SessionNotFoundError - no session should be stored"
+        )
+    except SessionNotFoundError:
         pass
