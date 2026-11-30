@@ -1,22 +1,11 @@
-from fastapi.testclient import TestClient
-
 from src.mission.domain import SessionNotFoundError
-from src.mission.repository import InMemorySessionRepository
 
 
-def make_client_with_repo():
-    """Return (TestClient, repo) with a fresh isolated repository."""
-    from src.mission.app import app, get_repository
-
-    repo = InMemorySessionRepository()
-    app.dependency_overrides[get_repository] = lambda: repo
-    client = TestClient(app)
-    return client, repo
-
-
-def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_created_with_empty_history():
+def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_created_with_empty_history(
+    client_with_repo,
+):
     """MISSION-BE-001.1-S1: Endpoint creates session and returns confirmed state."""
-    client, repo = make_client_with_repo()
+    client, repo = client_with_repo
 
     # GIVEN
     request_body = {
@@ -53,9 +42,11 @@ def test_mission_be_001_1_s1_given_no_session_when_post_session_then_session_cre
     assert session.history == []
 
 
-def test_mission_be_001_1_s2_given_existing_session_when_post_session_then_session_replaced():
+def test_mission_be_001_1_s2_given_existing_session_when_post_session_then_session_replaced(
+    client_with_repo,
+):
     """MISSION-BE-001.1-S2: Endpoint replaces existing session."""
-    client, repo = make_client_with_repo()
+    client, repo = client_with_repo
 
     # GIVEN: an active session exists (plateau 3 3, one rover at 0 0 N)
     first_body = {
@@ -87,9 +78,11 @@ def test_mission_be_001_1_s2_given_existing_session_when_post_session_then_sessi
     assert session.rovers[0].heading == "N"
 
 
-def test_mission_be_001_1_s3_given_overlapping_rovers_when_post_session_then_422_overlapping_rovers():
+def test_mission_be_001_1_s3_given_overlapping_rovers_when_post_session_then_422_overlapping_rovers(
+    client_with_repo,
+):
     """MISSION-BE-001.1-S3: Endpoint rejects overlapping initial placements."""
-    client, repo = make_client_with_repo()
+    client, repo = client_with_repo
 
     # GIVEN: two rovers share the same initial cell (2 2)
     request_body = {
@@ -119,9 +112,11 @@ def test_mission_be_001_1_s3_given_overlapping_rovers_when_post_session_then_422
         pass
 
 
-def test_mission_be_001_1_s4_given_rover_outside_plateau_when_post_session_then_422_rover_out_of_bounds():
+def test_mission_be_001_1_s4_given_rover_outside_plateau_when_post_session_then_422_rover_out_of_bounds(
+    client_with_repo,
+):
     """MISSION-BE-001.1-S4: Endpoint rejects a rover placed outside the plateau."""
-    client, repo = make_client_with_repo()
+    client, repo = client_with_repo
 
     # GIVEN: plateau 3 3, Rover 0 at (5, 5) which is outside the boundary
     request_body = {
