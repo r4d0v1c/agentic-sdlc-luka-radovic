@@ -15,10 +15,10 @@ export class ApiError extends Error {
   }
 }
 
-export function createHttpClient(fetchFn: typeof fetch): SessionApi {
+export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionApi {
   return {
     async createSession(request) {
-      const response = await fetchFn("/api/v1/session", {
+      const response = await fetchFn(`${baseUrl}/api/v1/session`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),

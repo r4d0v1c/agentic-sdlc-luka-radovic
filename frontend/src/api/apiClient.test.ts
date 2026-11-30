@@ -63,4 +63,20 @@ describe("MISSION-FE-001.1 API Client (Chapter 5.2, 8.3)", () => {
     });
     await expect(result).rejects.toBeInstanceOf(ApiError);
   });
+
+  it("MISSION-FE-001.1-API: given a base URL when createSession is called then the request goes to the base URL followed by /api/v1/session", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ plateau: { width: 3, height: 3 }, rovers: [], history: [] }),
+    });
+    const client = createHttpClient(fetchFn, "http://localhost:8080");
+
+    // WHEN
+    await client.createSession({ plateau: { width: 3, height: 3 }, rovers: [] });
+
+    // THEN
+    expect(fetchFn.mock.calls[0][0]).toBe("http://localhost:8080/api/v1/session");
+  });
 });
