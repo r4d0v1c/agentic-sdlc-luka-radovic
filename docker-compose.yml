@@ -1,0 +1,28 @@
+networks:
+  mars-rover-net:
+    driver: bridge
+
+services:
+  gateway:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      - mars-rover-net
+    depends_on:
+      - mission
+
+  mission:
+    build:
+      context: .
+      dockerfile: services/mission/Dockerfile
+    networks:
+      - mars-rover-net
+    environment:
+      - LOG_LEVEL=INFO
+      - COMMAND_SERVICE_URL=http://command:8001
+      - SIMULATION_SERVICE_URL=http://simulation:8002
+      - UVICORN_HOST=0.0.0.0
+      - UVICORN_PORT=8000
