@@ -1,21 +1,7 @@
 import { type FormEvent, useState } from "react";
 
-import type { Heading, Plateau, Rover } from "./GridView";
-
-export interface SessionRequest {
-  plateau: Plateau;
-  rovers: Rover[];
-}
-
-export interface Session {
-  plateau: Plateau;
-  rovers: Rover[];
-  history: unknown[];
-}
-
-export interface SessionApi {
-  createSession(request: SessionRequest): Promise<Session>;
-}
+import type { SessionApi } from "../api/apiClient";
+import type { Heading, Plateau, Rover, Session } from "../types";
 
 interface PlateauFormProps {
   client: SessionApi;

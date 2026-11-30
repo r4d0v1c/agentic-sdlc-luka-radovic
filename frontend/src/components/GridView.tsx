@@ -1,15 +1,4 @@
-export type Heading = "N" | "E" | "S" | "W";
-
-export interface Plateau {
-  width: number;
-  height: number;
-}
-
-export interface Rover {
-  x: number;
-  y: number;
-  heading: Heading;
-}
+import type { Heading, Plateau, Rover } from "../types";
 
 interface GridViewProps {
   plateau: Plateau;
