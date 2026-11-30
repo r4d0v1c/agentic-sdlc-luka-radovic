@@ -79,4 +79,50 @@ describe("MISSION-FE-001.1 API Client (Chapter 5.2, 8.3)", () => {
     // THEN
     expect(fetchFn.mock.calls[0][0]).toBe("http://localhost:8080/api/v1/session");
   });
+
+  it("MISSION-FE-001.1-API: given a 422 schema validation body when createSession is called then the ApiError message names the offending field", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      json: async () => ({
+        detail: [
+          { type: "missing", loc: ["body", "rovers", 1, "heading"], msg: "Field required" },
+        ],
+      }),
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.createSession({ plateau: { width: 5, height: 5 }, rovers: [] });
+
+    // THEN
+    await expect(result).rejects.toMatchObject({
+      name: "ApiError",
+      status: 422,
+      message: "rovers.1.heading: Field required",
+    });
+  });
+
+  it("MISSION-FE-001.1-API: given a non-JSON error response when createSession is called then the ApiError message states the HTTP status", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new SyntaxError("Unexpected token 'I'");
+      },
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.createSession({ plateau: { width: 5, height: 5 }, rovers: [] });
+
+    // THEN
+    await expect(result).rejects.toMatchObject({
+      name: "ApiError",
+      status: 500,
+      message: "Request failed with status 500",
+    });
+  });
 });

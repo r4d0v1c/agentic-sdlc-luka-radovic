@@ -15,6 +15,18 @@ export class ApiError extends Error {
   }
 }
 
+interface ValidationIssue {
+  loc: (string | number)[];
+  msg: string;
+}
+
+function describeDetail(detail: string | ValidationIssue[]): string {
+  if (typeof detail === "string") {
+    return detail;
+  }
+  return detail.map((issue) => `${issue.loc.slice(1).join(".")}: ${issue.msg}`).join("; ");
+}
+
 export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionApi {
   return {
     async createSession(request) {
@@ -23,9 +35,10 @@ export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionAp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(request),
       });
-      const body = await response.json();
+      const body = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new ApiError(response.status, body.error, body.detail);
+        const detail = body?.detail ?? `Request failed with status ${response.status}`;
+        throw new ApiError(response.status, body?.error, describeDetail(detail));
       }
       return body;
     },
