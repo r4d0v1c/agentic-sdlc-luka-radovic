@@ -112,8 +112,8 @@ def create_session(
 
     for index, rover in enumerate(rovers):
         if (
-            rover.x > plateau["width"]
-            or rover.y > plateau["height"]
+            rover.x >= plateau["width"]
+            or rover.y >= plateau["height"]
             or rover.x < 0
             or rover.y < 0
         ):

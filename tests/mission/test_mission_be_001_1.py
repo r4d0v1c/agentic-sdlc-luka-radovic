@@ -205,3 +205,33 @@ def test_mission_be_001_1_schema_given_lowercase_heading_when_post_session_then_
 
     # THEN
     assert response.status_code == 422
+
+
+def test_mission_be_001_1_s4_boundary_given_rover_on_plateau_width_when_post_session_then_422_rover_out_of_bounds(
+    client_with_repo,
+):
+    """MISSION-BE-001.1-S4 (boundary): a 5x5 plateau has cells 0 to 4, so coordinate 5 is outside."""
+    client, repo = client_with_repo
+
+    # GIVEN: plateau 5 5 and Rover 0 at (5, 5), one cell past the last row and column
+    request_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [{"x": 5, "y": 5, "heading": "E"}],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/session", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "ROVER_OUT_OF_BOUNDS",
+        "detail": "Rover 0 position (5, 5) is outside the plateau (5, 5)",
+    }
+    try:
+        repo.load()
+        raise AssertionError(
+            "Expected SessionNotFoundError - no session should be stored"
+        )
+    except SessionNotFoundError:
+        pass
