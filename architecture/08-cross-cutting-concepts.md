@@ -90,13 +90,13 @@ Environment variables are set in `docker-compose.yml`. No `.env` secrets file is
 
 ## 8.6 Testing Strategy
 
-Each service is tested independently. Tests are written before the production code they cover (TDD).
+Each service is tested independently. Tests are written before the production code they cover (TDD). All unit and in-process integration tests run in the `kata-tests` image, built by the root Dockerfile, via `docker run --rm kata-tests`; contract tests run on demand against a started stack.
 
 | Layer | Tool | Scope |
 |-------|------|-------|
 | Domain unit tests | `pytest` | Pure Python domain logic (rover movement, command parsing, collision detection); no HTTP, no I/O |
 | Service integration tests | `pytest` + FastAPI `TestClient` | API Router to domain, in-process; no real HTTP server started |
-| Inter-service contract tests | `pytest` + `httpx` against a live container | Mission Service calling real Command and Simulation containers; run via `docker compose -f docker-compose.test.yml` |
+| Inter-service contract tests | `pytest` + `httpx` against a live container | Mission Service calling real Command and Simulation containers; live in `tests/contract/` and excluded from the default `kata-tests` run (Assumption: marked with the pytest marker `contract`, deselected by default). To run them: start the stack with `docker compose up -d mission command simulation`, then `pytest tests/contract/ -m contract` locally or inside `kata-tests` with `COMMAND_SERVICE_URL`/`SIMULATION_SERVICE_URL` pointing at the running containers |
 | Frontend unit tests | Vitest + React Testing Library | Individual React components in isolation |
 | Frontend integration tests | Vitest + mock API Client | App component with mocked HTTP responses |
 
