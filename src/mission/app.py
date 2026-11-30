@@ -6,6 +6,7 @@ from src.mission.domain import (
     Rover,
     RoverOutOfBoundsError,
     Session,
+    SessionNotFoundError,
 )
 from src.mission.repository import InMemorySessionRepository, SessionRepository
 
@@ -39,6 +40,14 @@ def rover_out_of_bounds_handler(request, exc: RoverOutOfBoundsError):
             "error": "ROVER_OUT_OF_BOUNDS",
             "detail": str(exc),
         },
+    )
+
+
+@app.exception_handler(SessionNotFoundError)
+def session_not_found_handler(request, exc: SessionNotFoundError):
+    return JSONResponse(
+        status_code=404,
+        content={"error": "SESSION_NOT_FOUND"},
     )
 
 
