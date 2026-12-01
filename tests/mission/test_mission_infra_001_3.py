@@ -5,15 +5,7 @@ and that the four-process boundary defined by ADR-009 and ADR-011 is
 maintained (nginx, Mission, Command, Simulation - no broker).
 """
 
-
-def _supervisord_conf() -> str:
-    with open("docker/supervisord.conf") as f:
-        return f.read()
-
-
-def _root_dockerfile() -> str:
-    with open("Dockerfile") as f:
-        return f.read()
+from tests.mission.runtime_config import read_dockerfile, read_supervisord_conf
 
 
 def test_mission_infra_001_3_s1_given_config_files_when_checked_then_no_broker_process():
@@ -24,8 +16,8 @@ def test_mission_infra_001_3_s1_given_config_files_when_checked_then_no_broker_p
     communication; ADR-011 defines the four-process boundary.
     """
     # GIVEN
-    sup = _supervisord_conf()
-    dockerfile = _root_dockerfile()
+    sup = read_supervisord_conf()
+    dockerfile = read_dockerfile()
 
     # WHEN / THEN
     broker_markers = ["rabbitmq", "kafka", "redis", "nats", "activemq", "celery"]

@@ -8,13 +8,12 @@ Run against a freshly built image:
     docker rm -f mars-rover-e2e
 """
 
-import os
 import socket
 
 import httpx
 import pytest
 
-GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://localhost:8080")
+from tests.contract.settings import GATEWAY_URL
 
 pytestmark = pytest.mark.contract
 

@@ -7,16 +7,13 @@ The root Dockerfile is copied into the test image at build time so these
 tests run identically in CI and locally.
 """
 
-
-def _root_dockerfile() -> str:
-    with open("Dockerfile") as f:
-        return f.read()
+from tests.mission.runtime_config import read_dockerfile
 
 
 def test_mission_infra_001_5_s1_given_root_dockerfile_when_test_stage_inspected_then_python_base_requirements_and_pytest_cmd():
     """MISSION-INFRA-001.5-S1: test stage uses python:3.12-slim, installs requirements.txt, CMD runs pytest."""
     # GIVEN
-    dockerfile = _root_dockerfile()
+    dockerfile = read_dockerfile()
 
     # WHEN / THEN
 
@@ -52,7 +49,7 @@ def test_mission_infra_001_5_s1_given_root_dockerfile_when_test_stage_inspected_
 def test_mission_infra_001_5_s2_given_root_dockerfile_when_frontend_test_stage_inspected_then_node_base_npm_ci_and_vitest_cmd():
     """MISSION-INFRA-001.5-S2: frontend-test stage uses node:20-alpine, WORKDIR /app, npm ci, CMD vitest run."""
     # GIVEN
-    dockerfile = _root_dockerfile()
+    dockerfile = read_dockerfile()
 
     # WHEN / THEN
 

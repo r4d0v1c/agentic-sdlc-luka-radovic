@@ -7,6 +7,7 @@ Verifies that POST /api/v1/session emits an INFO log record containing
 import logging
 
 from src.mission.app import configure_logging
+from tests.mission.runtime_config import read_dockerfile, supervisord_program
 
 APP_LOGGER = "src.mission.app"
 
@@ -81,17 +82,10 @@ def test_mission_infra_001_4_s2_given_log_level_warning_when_post_session_then_n
     ), f"Expected no INFO 'Session created' record at WARNING level, got: {info_messages}"
 
 
-def _supervisord_program(name: str) -> str:
-    with open("docker/supervisord.conf") as f:
-        text = f.read()
-    section = text.split(f"[program:{name}]", 1)[1]
-    return section.split("\n[", 1)[0]
-
-
 def test_mission_infra_001_4_s1_given_supervisord_conf_when_mission_program_inspected_then_its_logs_reach_docker_logs():
     """MISSION-INFRA-001.4-S1: Mission access and application logs appear in docker logs."""
     # GIVEN
-    mission = _supervisord_program("mission")
+    mission = supervisord_program("mission")
 
     # WHEN / THEN: supervisord forwards both streams to the container output
     assert "stdout_logfile=/dev/stdout" in mission
@@ -102,9 +96,8 @@ def test_mission_infra_001_4_s1_given_supervisord_conf_when_mission_program_insp
 def test_mission_infra_001_4_s2_given_container_started_with_log_level_when_supervisord_starts_mission_then_log_level_is_passed_through():
     """MISSION-INFRA-001.4-S2: docker run -e LOG_LEVEL=... controls the mission log level."""
     # GIVEN
-    mission = _supervisord_program("mission")
-    with open("Dockerfile") as f:
-        runtime_stage = f.read().split("AS runtime", 1)[1]
+    mission = supervisord_program("mission")
+    runtime_stage = read_dockerfile().split("AS runtime", 1)[1]
 
     # WHEN / THEN: the container default is INFO and supervisord forwards the variable
     assert "ENV LOG_LEVEL=INFO" in runtime_stage

@@ -7,21 +7,17 @@ Both files are copied into the test image at build time so these tests run
 identically in CI and locally.
 """
 
-
-def _nginx_conf() -> str:
-    with open("docker/nginx.conf") as f:
-        return f.read()
-
-
-def _supervisord_conf() -> str:
-    with open("docker/supervisord.conf") as f:
-        return f.read()
+from tests.mission.runtime_config import (
+    read_dockerfile,
+    read_nginx_conf,
+    read_supervisord_conf,
+)
 
 
 def test_mission_infra_001_1_s1_given_config_files_when_nginx_conf_inspected_then_proxies_session_to_mission_on_8000():
     """MISSION-INFRA-001.1-S1 (static): nginx.conf proxies /api/v1/session* to 127.0.0.1:8000."""
     # GIVEN
-    nginx = _nginx_conf()
+    nginx = read_nginx_conf()
 
     # WHEN / THEN
 
@@ -42,7 +38,7 @@ def test_mission_infra_001_1_s1_given_config_files_when_nginx_conf_inspected_the
 def test_mission_infra_001_1_s1_given_config_files_when_supervisord_conf_inspected_then_mission_uvicorn_on_loopback_8000():
     """MISSION-INFRA-001.1-S1 (static): supervisord.conf starts uvicorn for Mission Service on 127.0.0.1:8000."""
     # GIVEN
-    sup = _supervisord_conf()
+    sup = read_supervisord_conf()
 
     # WHEN / THEN
 
@@ -73,15 +69,10 @@ def test_mission_infra_001_1_s1_given_config_files_when_supervisord_conf_inspect
     ), "supervisord.conf must redirect process output to stdout"
 
 
-def _root_dockerfile() -> str:
-    with open("Dockerfile") as f:
-        return f.read()
-
-
 def test_mission_infra_001_1_s2_given_dockerfile_when_runtime_stage_inspected_then_mission_port_not_exposed():
     """MISSION-INFRA-001.1-S2 (static): runtime stage exposes 8080 only, not 8000."""
     # GIVEN
-    dockerfile = _root_dockerfile()
+    dockerfile = read_dockerfile()
 
     # WHEN / THEN
 

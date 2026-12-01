@@ -12,13 +12,10 @@ The SPA and the API share the same origin (nginx on 8080 serves both), so
 there are no CORS headers to assert (ADR-011, Chapter 7.1).
 """
 
-import os
-
 import httpx
 import pytest
 
-GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://localhost:8080")
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:8080")
+from tests.contract.settings import FRONTEND_URL, GATEWAY_URL
 
 pytestmark = pytest.mark.contract
 

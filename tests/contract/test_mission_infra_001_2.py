@@ -1,11 +1,9 @@
 """Contract tests for MISSION-INFRA-001.2 against the running runtime container."""
 
-import os
-
 import httpx
 import pytest
 
-GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://localhost:8080")
+from tests.contract.settings import GATEWAY_URL
 
 pytestmark = pytest.mark.contract
 
