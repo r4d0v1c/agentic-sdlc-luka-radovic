@@ -40,52 +40,31 @@ jobs:
       - name: ruff
         run: ruff check .
 
-  build:
-    name: Build image
+  test:
+    name: Test (pytest)
     runs-on: ubuntu-latest
     needs: lint
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build Docker image
-        run: docker build -t kata-tests .
+      - name: Build test image
+        run: docker build --target test -t mars-rover-test .
 
-      - name: Save image to tarball
-        run: docker save kata-tests -o kata-tests.tar
-
-      - name: Upload image artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: kata-tests-image
-          path: kata-tests.tar
-
-  test:
-    name: Test
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Download image artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: kata-tests-image
-
-      - name: Load Docker image
-        run: docker load -i kata-tests.tar
-
-      - name: Run tests
-        run: docker run --rm kata-tests
+      - name: Run pytest
+        run: docker run --rm mars-rover-test
 
   frontend-test:
-    name: Frontend test
+    name: Frontend test (Vitest)
     runs-on: ubuntu-latest
+    needs: lint
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build frontend test image
-        run: docker build --target test -t kata-frontend-tests frontend
+      - name: Build frontend-test image
+        run: docker build --target frontend-test -t mars-rover-frontend-test .
 
       - name: Run Vitest
-        run: docker run --rm kata-frontend-tests
+        run: docker run --rm mars-rover-frontend-test
 
   deploy:
     name: Deploy (placeholder)
@@ -93,5 +72,7 @@ jobs:
     needs: [test, frontend-test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
-      - name: Deploy placeholder
-        run: echo "Deploy step not yet implemented."
+      - name: Deployment not configured
+        run: |
+          echo "Deployment is not configured yet."
+          echo "Commit that passed CI: ${{ github.sha }}"
