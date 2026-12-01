@@ -8,15 +8,15 @@ interface GridViewProps {
 const ROTATION: Record<Heading, number> = { N: 0, E: 90, S: 180, W: 270 };
 
 export function GridView({ plateau, rovers }: GridViewProps) {
-  const rows = Array.from({ length: plateau.height }, (_, i) => plateau.height - 1 - i);
-  const columns = Array.from({ length: plateau.width }, (_, x) => x);
+  const rows = Array.from({ length: plateau.height + 1 }, (_, i) => plateau.height - i);
+  const columns = Array.from({ length: plateau.width + 1 }, (_, x) => x);
 
   return (
     <div
       role="grid"
       style={{
         display: "grid",
-        gridTemplateColumns: `repeat(${plateau.width}, 3rem)`,
+        gridTemplateColumns: `repeat(${columns.length}, 3rem)`,
       }}
     >
       {rows.flatMap((y) =>
