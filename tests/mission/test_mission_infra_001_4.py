@@ -97,3 +97,15 @@ def test_mission_infra_001_4_s1_given_supervisord_conf_when_mission_program_insp
     assert "stdout_logfile=/dev/stdout" in mission
     assert "stderr_logfile=/dev/stderr" in mission
     assert "--no-access-log" not in mission
+
+
+def test_mission_infra_001_4_s2_given_container_started_with_log_level_when_supervisord_starts_mission_then_log_level_is_passed_through():
+    """MISSION-INFRA-001.4-S2: docker run -e LOG_LEVEL=... controls the mission log level."""
+    # GIVEN
+    mission = _supervisord_program("mission")
+    with open("Dockerfile") as f:
+        runtime_stage = f.read().split("AS runtime", 1)[1]
+
+    # WHEN / THEN: the container default is INFO and supervisord forwards the variable
+    assert "ENV LOG_LEVEL=INFO" in runtime_stage
+    assert 'LOG_LEVEL="%(ENV_LOG_LEVEL)s"' in mission
