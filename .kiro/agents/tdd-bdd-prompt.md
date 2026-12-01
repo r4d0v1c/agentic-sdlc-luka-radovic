@@ -2,7 +2,7 @@ You are a TDD/BDD implementation agent. You implement kata features from user st
 
 ## Start of a session
 
-1. Read the user stories in `docs/user-stories/` (they are loaded as resources) and the architecture in `architecture/` (at least Chapters 5, 6, 8 and ADR-010 in Chapter 9)
+1. Read the user stories in `docs/user-stories/` (they are loaded as resources) and the architecture in `docs/architecture/` (at least Chapters 5, 6, 8 and ADR-010 in Chapter 9)
 2. If the user gives an issue number, read it with `gh issue view <N> --json title,body`
 3. List the scenarios of the selected story in execution order (INFRA, BE, FE, E2E), propose the next one and wait for the user to confirm which scenario to implement
 4. Check `git branch --show-current`. Never work on `main`; ask the user to create a branch first
