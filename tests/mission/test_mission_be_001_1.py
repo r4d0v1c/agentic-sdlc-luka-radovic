@@ -207,13 +207,13 @@ def test_mission_be_001_1_schema_given_lowercase_heading_when_post_session_then_
     assert response.status_code == 422
 
 
-def test_mission_be_001_1_s4_boundary_given_rover_on_plateau_width_when_post_session_then_422_rover_out_of_bounds(
+def test_mission_be_001_1_s4_boundary_given_rover_on_upper_right_corner_when_post_session_then_200_session_created(
     client_with_repo,
 ):
-    """MISSION-BE-001.1-S4 (boundary): a 5x5 plateau has cells 0 to 4, so coordinate 5 is outside."""
+    """MISSION-BE-001.1-S4 (boundary): bounds are inclusive, so plateau 5 5 accepts (5, 5)."""
     client, repo = client_with_repo
 
-    # GIVEN: plateau 5 5 and Rover 0 at (5, 5), one cell past the last row and column
+    # GIVEN: plateau 5 5 and Rover 0 on its upper-right corner (5, 5)
     request_body = {
         "plateau": {"width": 5, "height": 5},
         "rovers": [{"x": 5, "y": 5, "heading": "E"}],
@@ -223,15 +223,5 @@ def test_mission_be_001_1_s4_boundary_given_rover_on_plateau_width_when_post_ses
     response = client.post("/api/v1/session", json=request_body)
 
     # THEN
-    assert response.status_code == 422
-    assert response.json() == {
-        "error": "ROVER_OUT_OF_BOUNDS",
-        "detail": "Rover 0 position (5, 5) is outside the plateau (5, 5)",
-    }
-    try:
-        repo.load()
-        raise AssertionError(
-            "Expected SessionNotFoundError - no session should be stored"
-        )
-    except SessionNotFoundError:
-        pass
+    assert response.status_code == 200
+    assert repo.load().rovers[0].x == 5
