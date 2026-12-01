@@ -12,6 +12,7 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "frontend/**"
       - "Dockerfile"
       - "pyproject.toml"
       - ".github/workflows/ci.yml"
@@ -21,6 +22,7 @@ on:
     paths:
       - "src/**"
       - "tests/**"
+      - "frontend/**"
       - "Dockerfile"
       - "pyproject.toml"
       - ".github/workflows/ci.yml"
@@ -87,10 +89,22 @@ jobs:
       - name: Run tests
         run: docker run --rm kata-tests
 
+  frontend-test:
+    name: Frontend test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build frontend test image
+        run: docker build --target test -t kata-frontend-tests frontend
+
+      - name: Run Vitest
+        run: docker run --rm kata-frontend-tests
+
   deploy:
     name: Deploy (placeholder)
     runs-on: ubuntu-latest
-    needs: test
+    needs: [test, frontend-test]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     steps:
       - name: Deploy placeholder

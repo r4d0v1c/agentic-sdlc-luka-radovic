@@ -34,3 +34,6 @@ Thumbs.db
 # Backup files
 *.bak
 *.bak.*
+
+# Node
+node_modules/

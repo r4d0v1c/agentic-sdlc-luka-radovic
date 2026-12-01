@@ -444,7 +444,7 @@ SO THAT I can observe system behaviour using `docker compose logs mission` witho
 **Parent**: MISSION-STORY-001
 **Service**: kata-tests image (built from `Dockerfile` at the repository root)
 **Architecture references**:
-* `Dockerfile` (repository root): base image `python:3.12-slim`; installs `pytest==8.3.5` inline via `RUN pip install --no-cache-dir pytest==8.3.5`; `COPY src/ src/`; `COPY tests/ tests/`; `CMD ["pytest", "tests/", "-v", "--tb=short"]`
+* `Dockerfile` (repository root): base image `python:3.12-slim`; installs the pinned dependencies from `requirements.txt` (`pytest`, `fastapi`, `httpx`, `uvicorn`) via `RUN pip install --no-cache-dir -r requirements.txt`; `COPY src/ src/`; `COPY tests/ tests/`; `COPY docker-compose.yml`, `gateway/` and `services/` (read by the static infrastructure tests); `CMD ["pytest", "tests/", "-m", "not contract", "-v", "--tb=short"]`
 * `.github/workflows/ci.yml` (`build` job): `docker build -t kata-tests .`; `test` job: `docker run --rm kata-tests` (image is loaded from the artifact saved by the `build` job)
 * ADR-001 (09-architecture-decisions.md): Python 3.12+ as the backend language; all three services share `pytest` tooling and the same base image
 * ADR-007 (09-architecture-decisions.md): pytest as the testing tool; domain unit tests have no framework dependencies; amended by ADR-010 so tests live in `tests/<service>/` at the repository root
@@ -453,8 +453,6 @@ SO THAT I can observe system behaviour using `docker compose logs mission` witho
 * Chapter 8.6 (08-cross-cutting-concepts.md): Domain unit tests use `pytest`; service integration tests use `pytest` and FastAPI `TestClient`; contract tests run on demand against a live stack; domain layer has no dependency on FastAPI, `httpx`, or infrastructure
 * Chapter 10.1 (10-quality-requirements.md): Testability row - Measurable Threshold: overall line coverage >= 80% per service
 * Chapter 10.2 (10-quality-requirements.md): QS-04 - Stimulus: developer runs `pytest tests/simulation/` on a machine with Python 3.12 and no Docker daemon running; Measure: test suite completes in under 5 seconds; zero imports of `fastapi`, `httpx`, or `docker` in the domain test modules
-
-**Gap**: The current Dockerfile CMD is `pytest tests/ -v --tb=short`, but ADR-010 and Chapter 7.3 specify the default run as `pytest tests/ -m "not contract"` to deselect contract tests once they exist. The CMD (or a `pytest.ini` / `pyproject.toml` marker configuration) must be aligned to `pytest tests/ -v --tb=short -m "not contract"` (or equivalent) before contract tests are added, otherwise contract tests will run inside `kata-tests` and fail due to missing live services. Recommendation: decide whether to update the CMD or add a `pyproject.toml` `addopts` entry before contract tests are written.
 
 AS A Developer
 I WANT the Docker image to build successfully with all test dependencies installed and to run the full pytest suite (excluding contract tests) when started with `docker run --rm kata-tests`
@@ -465,7 +463,7 @@ SO THAT the test suite is reproducible on any machine with Docker and no local P
 **Scenario ID**: MISSION-INFRA-001.5-S1
 
 **GIVEN**
-* The repository root contains the `Dockerfile` (base image `python:3.12-slim`, `RUN pip install --no-cache-dir pytest==8.3.5`, `COPY src/ src/`, `COPY tests/ tests/`, `CMD ["pytest", "tests/", "-v", "--tb=short"]`)
+* The repository root contains the `Dockerfile` (base image `python:3.12-slim`, `RUN pip install --no-cache-dir -r requirements.txt`, `COPY src/ src/`, `COPY tests/ tests/`, `CMD ["pytest", "tests/", "-m", "not contract", "-v", "--tb=short"]`)
 * `src/` and `tests/` both exist in the repository (the `COPY` instructions require both source directories to be present; `tests/` additionally requires at least one test file for scenario 3 to pass)
 
 **WHEN**
@@ -473,7 +471,7 @@ SO THAT the test suite is reproducible on any machine with Docker and no local P
 
 **THEN**
 * The build completes with exit code 0
-* The image layer for `RUN pip install --no-cache-dir pytest==8.3.5` succeeds and `pytest` is importable inside the image
+* The image layer for `RUN pip install --no-cache-dir -r requirements.txt` succeeds and `pytest` is importable inside the image
 * The image layers for `COPY src/ src/` and `COPY tests/ tests/` succeed; both directories are present at `/app/src/` and `/app/tests/` inside the image
 
 ##### SCENARIO 2: pytest is discoverable at the expected path inside the image
@@ -501,7 +499,7 @@ SO THAT the test suite is reproducible on any machine with Docker and no local P
 * No test in `tests/` is failing
 
 **WHEN**
-* `docker run --rm kata-tests` is run (this invokes `CMD ["pytest", "tests/", "-v", "--tb=short"]`)
+* `docker run --rm kata-tests` is run (this invokes `CMD ["pytest", "tests/", "-m", "not contract", "-v", "--tb=short"]`)
 
 **THEN**
 * pytest runs and prints a summary line such as `N passed` where N >= 1

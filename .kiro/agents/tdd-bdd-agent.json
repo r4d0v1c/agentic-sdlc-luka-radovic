@@ -20,9 +20,9 @@
       "matcher": "write",
       "action": {
         "type": "command",
-        "command": "docker run --rm -v \"$PWD\":/app -w /app kata-tests pytest tests/ -m \"not contract\" -v --tb=short 2>&1 | tail -20"
+        "command": "docker run --rm -v \"$PWD\":/app -w /app kata-tests pytest tests/ -m \"not contract\" -v --tb=short 2>&1 | tail -20; [ -f frontend/package.json ] && docker run --rm -v \"$PWD/frontend/src\":/app/src kata-frontend-tests 2>&1 | tail -20"
       },
-      "timeout": 60
+      "timeout": 120
     }
   ],
   "permissions": {
