@@ -101,6 +101,11 @@ def get_history(
     return {"history": session.history}
 
 
+def is_on_plateau(rover: Rover, plateau: dict) -> bool:
+    """Bounds are inclusive: the plateau spans 0..width and 0..height."""
+    return 0 <= rover.x <= plateau["width"] and 0 <= rover.y <= plateau["height"]
+
+
 @app.post("/api/v1/session")
 def create_session(
     body: SessionRequestSchema,
@@ -111,12 +116,7 @@ def create_session(
     rovers = [Rover(x=r.x, y=r.y, heading=r.heading) for r in body.rovers]
 
     for index, rover in enumerate(rovers):
-        if (
-            rover.x > plateau["width"]
-            or rover.y > plateau["height"]
-            or rover.x < 0
-            or rover.y < 0
-        ):
+        if not is_on_plateau(rover, plateau):
             raise RoverOutOfBoundsError(
                 index, rover.x, rover.y, plateau["width"], plateau["height"]
             )
