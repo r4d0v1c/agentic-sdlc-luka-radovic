@@ -79,3 +79,21 @@ def test_mission_infra_001_4_s2_given_log_level_warning_when_post_session_then_n
     assert not any(
         "Session created" in msg for msg in info_messages
     ), f"Expected no INFO 'Session created' record at WARNING level, got: {info_messages}"
+
+
+def _supervisord_program(name: str) -> str:
+    with open("docker/supervisord.conf") as f:
+        text = f.read()
+    section = text.split(f"[program:{name}]", 1)[1]
+    return section.split("\n[", 1)[0]
+
+
+def test_mission_infra_001_4_s1_given_supervisord_conf_when_mission_program_inspected_then_its_logs_reach_docker_logs():
+    """MISSION-INFRA-001.4-S1: Mission access and application logs appear in docker logs."""
+    # GIVEN
+    mission = _supervisord_program("mission")
+
+    # WHEN / THEN: supervisord forwards both streams to the container output
+    assert "stdout_logfile=/dev/stdout" in mission
+    assert "stderr_logfile=/dev/stderr" in mission
+    assert "--no-access-log" not in mission
