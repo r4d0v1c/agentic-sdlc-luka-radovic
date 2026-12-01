@@ -1,11 +1,15 @@
-"""End-to-end checks for MISSION-STORY-001 against a running stack.
+"""End-to-end checks for MISSION-STORY-001 against the running runtime container.
 
-Start the stack first: `docker compose up --build -d`. Then run from the host network:
-`docker run --rm --network host -v "$PWD":/app -w /app kata-tests pytest tests/contract -m contract -v`
+Build and start the container first:
+    docker build -t mars-rover .
+    docker run -d --name mars-rover-e2e -p 8080:8080 mars-rover
 
-The browser part of each scenario (Plateau Form, Grid View) is covered by the
-Vitest tests in frontend/src; these tests verify the same flow through the
-real API Gateway and Mission Service.
+Then run from a mars-rover-test container on the host network:
+    docker run --rm --network host -v "$PWD":/app -w /app mars-rover-test \\
+        pytest tests/contract -m contract -v
+
+The SPA and the API share the same origin (nginx on 8080 serves both), so
+there are no CORS headers to assert (ADR-011, Chapter 7.1).
 """
 
 import os
@@ -14,16 +18,13 @@ import httpx
 import pytest
 
 GATEWAY_URL = os.environ.get("GATEWAY_URL", "http://localhost:8080")
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
-FRONTEND_ORIGIN = "http://localhost:3000"
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:8080")
 
 pytestmark = pytest.mark.contract
 
 
 def post_session(body):
-    return httpx.post(
-        f"{GATEWAY_URL}/api/v1/session", json=body, headers={"Origin": FRONTEND_ORIGIN}
-    )
+    return httpx.post(f"{GATEWAY_URL}/api/v1/session", json=body)
 
 
 def test_mission_story_001_s1_given_no_session_when_player_submits_two_rovers_then_session_confirmed_via_gateway():
@@ -43,7 +44,6 @@ def test_mission_story_001_s1_given_no_session_when_player_submits_two_rovers_th
     # THEN
     assert response.status_code == 200
     assert response.json() == {**body, "history": []}
-    assert response.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
 
 
 def test_mission_story_001_s2_given_existing_session_when_player_submits_new_one_then_it_replaces_the_old_session():
@@ -117,8 +117,8 @@ def test_mission_story_001_s4_given_rover_outside_plateau_when_player_submits_th
     }
 
 
-def test_mission_story_001_frontend_given_stack_running_when_opening_port_3000_then_the_react_app_is_served():
-    """MISSION-STORY-001 (E2E): the Plateau Form app is reachable at localhost:3000."""
+def test_mission_story_001_frontend_given_container_running_when_get_root_then_react_app_is_served():
+    """MISSION-STORY-001 (E2E): the React SPA is served by nginx on port 8080."""
     # WHEN
     response = httpx.get(FRONTEND_URL)
 

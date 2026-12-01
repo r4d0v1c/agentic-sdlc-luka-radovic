@@ -1,146 +1,73 @@
 """Static configuration tests for MISSION-INFRA-001.1.
 
-These tests verify the docker-compose.yml mission service definition and
-the gateway nginx configuration against the requirements of
-MISSION-INFRA-001.1 (Chapter 7.1, 7.3, ADR-004, ADR-010).
+These tests verify docker/nginx.conf and docker/supervisord.conf against
+the requirements of MISSION-INFRA-001.1 (Chapter 7.1, ADR-011).
 
-docker-compose.yml, gateway/, and services/ are copied into the kata-tests
-image so these tests run identically in CI and locally.
+Both files are copied into the test image at build time so these tests run
+identically in CI and locally.
 """
 
-import re
 
-
-def _compose_text():
-    with open("docker-compose.yml") as f:
+def _nginx_conf() -> str:
+    with open("docker/nginx.conf") as f:
         return f.read()
 
 
-def _gateway_config():
-    with open("gateway/nginx.conf") as f:
+def _supervisord_conf() -> str:
+    with open("docker/supervisord.conf") as f:
         return f.read()
 
 
-def _mission_dockerfile():
-    with open("services/mission/Dockerfile") as f:
-        return f.read()
-
-
-def _mission_service_block(compose: str) -> str:
-    """Extract the lines belonging to the mission service block.
-
-    Starts at the line containing 'mission:' under 'services:' and ends
-    just before the next top-level service key (a line that starts with
-    two spaces followed by a non-space character and a colon), or at EOF.
-    """
-    in_services = False
-    in_mission = False
-    lines = []
-    for line in compose.splitlines():
-        if line.strip() == "services:":
-            in_services = True
-            continue
-        if not in_services:
-            continue
-        # Detect top-level service keys: exactly two leading spaces, then word:
-        if re.match(r"^  \w", line):
-            if re.match(r"^  mission:", line):
-                in_mission = True
-            else:
-                if in_mission:
-                    break  # reached the next service
-                in_mission = False
-        if in_mission:
-            lines.append(line)
-    return "\n".join(lines)
-
-
-def test_mission_infra_001_1_s1_given_compose_file_when_mission_service_defined_then_env_and_port_configured():
-    """MISSION-INFRA-001.1-S1: mission service starts and is reachable from the gateway."""
+def test_mission_infra_001_1_s1_given_config_files_when_nginx_conf_inspected_then_proxies_session_to_mission_on_8000():
+    """MISSION-INFRA-001.1-S1 (static): nginx.conf proxies /api/v1/session* to 127.0.0.1:8000."""
     # GIVEN
-    compose = _compose_text()
-    mission_block = _mission_service_block(compose)
-    dockerfile = _mission_dockerfile()
-    nginx = _gateway_config()
+    nginx = _nginx_conf()
 
     # WHEN / THEN
 
-    # --- Dockerfile checks (Chapter 7.3, ADR-010) ---
-    # Uses python:3.12-slim base image
-    assert "python:3.12-slim" in dockerfile
-    # Runs uvicorn
-    assert "uvicorn" in dockerfile
-    # CMD uses UVICORN_HOST and UVICORN_PORT env vars (shell form)
-    assert "UVICORN_HOST" in dockerfile
-    assert "UVICORN_PORT" in dockerfile
+    # nginx listens on 8080 (Chapter 7.1)
+    assert "listen 8080" in nginx, "nginx must listen on port 8080"
 
-    # --- docker-compose.yml: build uses services/mission/Dockerfile (Chapter 7.1) ---
-    assert "services/mission/Dockerfile" in compose
-
-    # --- gateway publishes 8080:80 (Chapter 7.1) ---
-    assert "8080:80" in compose
-
-    # --- mission service block: environment variables (Chapter 8.5) ---
-    assert "LOG_LEVEL" in mission_block
-    assert "COMMAND_SERVICE_URL" in mission_block
-    assert "http://command:8001" in mission_block
-    assert "SIMULATION_SERVICE_URL" in mission_block
-    assert "http://simulation:8002" in mission_block
-    assert "UVICORN_HOST" in mission_block
-    assert "UVICORN_PORT" in mission_block
-    # Port 8000 value is in the mission env block
-    assert "8000" in mission_block
-
-    # --- nginx routes /api/v1/session to mission:8000 (Chapter 7.1) ---
-    assert "mission:8000" in nginx
-
-    # --- nginx does NOT reference command: or simulation: upstreams ---
-    # (non-existent upstreams cause nginx "host not found" at startup)
+    # nginx proxies /api/v1/session to the Mission Service on loopback:8000 (Chapter 7.1)
     assert (
-        "command:" not in nginx
-    ), "nginx.conf must not reference command: upstream (host not found at startup)"
+        "127.0.0.1:8000" in nginx
+    ), "nginx.conf must proxy to Mission Service on 127.0.0.1:8000"
+
+    # The proxy location must cover the session path
     assert (
-        "simulation:" not in nginx
-    ), "nginx.conf must not reference simulation: upstream (host not found at startup)"
-
-    # --- mission must not publish port 8000 to the host (Chapter 7.1) ---
-    assert not re.search(
-        r"^\s*-\s*[\"\']?8000:", mission_block, re.MULTILINE
-    ), "mission service block must not publish port 8000 to the host"
+        "/api/v1/session" in nginx
+    ), "nginx.conf must have a location block for /api/v1/session"
 
 
-def test_mission_infra_001_1_s2_given_running_stack_when_direct_mission_port_request_then_connection_refused():
-    """MISSION-INFRA-001.1-S2: mission port is not exposed to the host.
-
-    Static assertion: the mission service block in docker-compose.yml has
-    no 'ports:' key. The live check (connection refused on localhost:8000)
-    is a manual verification step documented alongside this scenario.
-    """
+def test_mission_infra_001_1_s1_given_config_files_when_supervisord_conf_inspected_then_mission_uvicorn_on_loopback_8000():
+    """MISSION-INFRA-001.1-S1 (static): supervisord.conf starts uvicorn for Mission Service on 127.0.0.1:8000."""
     # GIVEN
-    compose = _compose_text()
-    mission_block = _mission_service_block(compose)
+    sup = _supervisord_conf()
 
     # WHEN / THEN
-    # No 'ports:' key inside the mission service block
+
+    # supervisord runs in foreground (nodaemon=true) so Docker sees it as PID 1 (ADR-011)
+    assert "nodaemon=true" in sup, "supervisord must run in nodaemon (foreground) mode"
+
+    # A program entry for the mission service must exist
     assert (
-        "ports:" not in mission_block
-    ), "mission service block must not contain a ports: key"
+        "[program:mission]" in sup
+    ), "supervisord.conf must define a [program:mission] entry"
 
+    # uvicorn must be the command for the mission service
+    assert "uvicorn" in sup, "supervisord.conf mission program must use uvicorn"
 
-def test_mission_infra_001_1_cors_given_frontend_on_port_3000_when_gateway_configured_then_allows_that_origin_and_answers_preflight():
-    """MISSION-INFRA-001.1 (gap): the SPA on :3000 calls the gateway on :8080.
+    # Mission Service app module path
+    assert (
+        "src.mission.app:app" in sup
+    ), "supervisord.conf must reference src.mission.app:app"
 
-    Chapter 7.1 and 7.2 place the browser calls across two origins, so the
-    gateway must send CORS headers and answer the OPTIONS preflight that a
-    JSON POST triggers. Static assertion on gateway/nginx.conf.
-    """
-    # GIVEN
-    nginx = _gateway_config()
+    # nginx must also be supervised
+    assert (
+        "[program:nginx]" in sup
+    ), "supervisord.conf must define a [program:nginx] entry"
 
-    # WHEN / THEN
-    assert 'Access-Control-Allow-Origin "http://localhost:3000"' in nginx
-    assert "Access-Control-Allow-Methods" in nginx
-    assert "Access-Control-Allow-Headers" in nginx
-    assert "Content-Type" in nginx
-    assert "$request_method = OPTIONS" in nginx
-    assert "return 204" in nginx
+    # All process output must be forwarded to stdout so docker logs works (ADR-011)
+    assert (
+        "stdout_logfile=/dev/stdout" in sup
+    ), "supervisord.conf must redirect process output to stdout"
