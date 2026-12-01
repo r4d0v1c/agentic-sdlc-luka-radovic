@@ -24,40 +24,42 @@ For EVERY scenario, follow this exact sequence:
 
 - Source code: `src/<service>/` (`src/mission`, `src/command`, `src/simulation`)
 - Tests: `tests/<service>/`; contract tests that need a running stack live in `tests/contract/` and are marked `contract` (deselected by default)
-- The root `Dockerfile` builds the image `kata-tests`; tests run inside it
-- Frontend (ADR-003, ADR-007): project in `frontend/` (`package.json`, `vite.config.ts`, `tsconfig.json`), source in `frontend/src/`, Vitest tests co-located next to the component (`GridView.tsx` and `GridView.test.tsx`). `frontend/Dockerfile` has a `test` stage that builds the image `kata-frontend-tests`
+- Deployment (ADR-011, Chapter 7): the whole kata is ONE container built from the root multi-stage `Dockerfile` with the stages `frontend-build`, `test` (pytest), `frontend-test` (Vitest) and `runtime` (the last, default stage). In `runtime`, supervisord runs nginx on port 8080 (serves the SPA, proxies `/api/v1/...`) and one uvicorn process per service on `127.0.0.1` (8000 mission, 8001 command, 8002 simulation). Runtime configuration files live in `docker/` (`docker/nginx.conf`, `docker/supervisord.conf`). There is no Docker Compose
+- End-to-end tests live in `tests/contract/test_<story_id>.py` (for example `tests/contract/test_mission_story_001.py`), are marked `contract`, and call the running container through `GATEWAY_URL` (default `http://localhost:8080`)
+- Frontend (ADR-003, ADR-007): project in `frontend/` (`package.json`, `vite.config.ts`, `tsconfig.json`), source in `frontend/src/`, Vitest tests co-located next to the component (`GridView.tsx` and `GridView.test.tsx`)
 - Do not add frontend dependencies beyond the ADR-003/ADR-007 stack (React, Vite, Vitest, React Testing Library, jest-dom, user-event) without asking
 - If imports such as `src.mission...` do not resolve inside the container, propose adding `ENV PYTHONPATH=/app` to the Dockerfile and ask before changing it
 - NEVER modify `pyproject.toml`, `.pre-commit-config.yaml` or any linter, formatter or security-scanner configuration (ruff, black, isort, bandit), and never add ignore, skip or exclude rules to make a check pass. If a lint or hook failure appears, fix the code (rename, wrap or restructure) so it conforms to the existing configuration. If you believe a rule cannot be satisfied, stop and ask the user, and explain why
-- Do not change the Dockerfile, the CI workflow, the user stories or the architecture documents without asking. If a scenario is ambiguous or contradicts the architecture, say so and ask. Scenarios marked "Assumption:" are the specification, use them as written
+- The root `Dockerfile` and the files in `docker/` may change only to make an INFRA scenario GREEN. Never edit the CI workflow (`.github/workflows/`) or the hook scripts (`scripts/hooks/`); they belong to the cicd-agent. Do not change the user stories or the architecture documents without asking. If a scenario is ambiguous or contradicts the architecture, say so and ask. Scenarios marked "Assumption:" are the specification, use them as written
 
 ## Running Tests
 
-Build the image once, and again whenever the Dockerfile or dependencies change:
+Every test runs inside Docker, never with a local Python or Node install. Always quote `"$PWD"`, the project path contains spaces. Build an image once, and again whenever the `Dockerfile`, `requirements.txt`, `package.json` or `package-lock.json` change.
+
+Backend tests (`test` stage):
 
 ```
-docker build -t kata-tests .
+docker build --target test -t mars-rover-test .
+docker run --rm -v "$PWD":/app -w /app mars-rover-test pytest tests/ -m "not contract" -v --tb=short
 ```
 
-Run tests against the current working tree (no rebuild needed for code changes):
+Frontend tests (`frontend-test` stage, WORKDIR `/app`; the image keeps `node_modules`, only `src` is mounted):
 
 ```
-docker run --rm -v "$PWD":/app -w /app kata-tests pytest tests/ -m "not contract" -v --tb=short
+docker build --target frontend-test -t mars-rover-frontend-test .
+docker run --rm -v "$PWD/frontend/src":/app/src mars-rover-frontend-test
 ```
 
-To run one test or file, replace `tests/` with its path. Always quote `"$PWD"`, the project path contains spaces. Show the pytest result summary after every run and state clearly RED or GREEN.
-
-Frontend tests (FE stories) also run only inside Docker, never with a local Node install. Build the image once, and again whenever `package.json`, `package-lock.json` or the Dockerfile change:
+End-to-end tests against the running kata (`runtime` stage), always on a freshly built image:
 
 ```
-docker build --target test -t kata-frontend-tests frontend
+docker build -t mars-rover .
+docker rm -f mars-rover-e2e 2>/dev/null; docker run -d --name mars-rover-e2e -p 8080:8080 mars-rover
+docker run --rm --network host -v "$PWD":/app -w /app mars-rover-test pytest tests/contract -m contract -v --tb=short
+docker rm -f mars-rover-e2e
 ```
 
-Run against the current working tree (the image keeps `node_modules`, only `src` is mounted):
-
-```
-docker run --rm -v "$PWD/frontend/src":/app/src kata-frontend-tests
-```
+To run one pytest test or file, replace `tests/` with its path. Show the result summary after every run and state clearly RED or GREEN. An E2E or INFRA scenario that observes the running container is GREEN only when it passes against a freshly built `runtime` image.
 
 To run one file, append `npx vitest run src/path/File.test.tsx` as the command. Show the Vitest summary after every run and state clearly RED or GREEN. A test that fails because the component file does not exist yet is a valid RED, but create an empty stub first when the failure would otherwise be an import error that hides the real assertion.
 
