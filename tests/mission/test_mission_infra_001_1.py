@@ -71,3 +71,32 @@ def test_mission_infra_001_1_s1_given_config_files_when_supervisord_conf_inspect
     assert (
         "stdout_logfile=/dev/stdout" in sup
     ), "supervisord.conf must redirect process output to stdout"
+
+
+def _root_dockerfile() -> str:
+    with open("Dockerfile") as f:
+        return f.read()
+
+
+def test_mission_infra_001_1_s2_given_dockerfile_when_runtime_stage_inspected_then_mission_port_not_exposed():
+    """MISSION-INFRA-001.1-S2 (static): runtime stage exposes 8080 only, not 8000."""
+    # GIVEN
+    dockerfile = _root_dockerfile()
+
+    # WHEN / THEN
+
+    # A runtime stage must exist as the default build target (Chapter 7.3, ADR-011)
+    assert "AS runtime" in dockerfile, "Dockerfile must contain a stage named 'runtime'"
+
+    # EXPOSE must only publish 8080; port 8000 must not appear in an EXPOSE directive
+    expose_lines = [
+        line for line in dockerfile.splitlines() if line.strip().startswith("EXPOSE")
+    ]
+    assert expose_lines, "runtime stage must have an EXPOSE directive"
+    for line in expose_lines:
+        assert (
+            "8000" not in line
+        ), "Dockerfile must not EXPOSE port 8000 (loopback-only binding)"
+    assert any(
+        "8080" in line for line in expose_lines
+    ), "Dockerfile must EXPOSE port 8080"

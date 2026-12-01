@@ -9,6 +9,7 @@ Run against a freshly built image:
 """
 
 import os
+import socket
 
 import httpx
 import pytest
@@ -31,3 +32,19 @@ def test_mission_infra_001_1_s1_given_runtime_container_when_post_session_then_2
 
     # THEN
     assert response.status_code == 200
+
+
+def test_mission_infra_001_1_s2_given_runtime_container_when_connect_to_port_8000_then_connection_refused():
+    """MISSION-INFRA-001.1-S2: Mission Service port 8000 is not reachable from the host."""
+    # GIVEN / WHEN
+    result = None
+    try:
+        with socket.create_connection(("127.0.0.1", 8000), timeout=2):
+            result = "connected"
+    except ConnectionRefusedError:
+        result = "refused"
+    except OSError:
+        result = "refused"
+
+    # THEN
+    assert result == "refused", "Port 8000 must not be reachable from the host"
