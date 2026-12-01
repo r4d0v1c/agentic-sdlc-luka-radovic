@@ -44,4 +44,4 @@ Ordered by priority for this system:
 |------|-----------------|--------------|
 | **Developer** | Development team | Clean domain model that is easy to extend; architecture decisions are explicit and traceable; the domain core can be tested without starting a server or a browser |
 | **Evaluator / Reviewer** | Course reviewers | Bounded contexts are clearly separated; every hard-to-reverse decision has a written rationale (ADR); test coverage covers at least the domain and API layers; the codebase follows TDD principles |
-| **Player** | Local users | The app starts with a single `docker compose up`; the UI makes it obvious where each rover is and what it did; invalid input produces a clear error message rather than a silent failure |
+| **Player** | Local users | The app starts with `docker build -t mars-rover . && docker run -p 8080:8080 mars-rover`; the UI makes it obvious where each rover is and what it did; invalid input produces a clear error message rather than a silent failure |

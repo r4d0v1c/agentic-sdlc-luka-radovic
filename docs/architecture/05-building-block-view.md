@@ -2,29 +2,28 @@
 
 ## 5.1 Level 1: Containers
 
-The system consists of five containers orchestrated by Docker Compose. The three backend microservices each own their in-memory state and are never accessed directly by the frontend; all inbound traffic passes through the nginx reverse proxy.
+The system is packaged as a single Docker image. Inside the running container, supervisord manages four processes: nginx (port 8080), and three uvicorn processes for the microservices. All inbound traffic enters through nginx; the three backend services are only reachable on loopback addresses inside the container.
 
 ![C4 Container](diagrams/c4-container.svg)
 
 | Container | Technology | Responsibility | Data owned |
 |-----------|-----------|----------------|------------|
-| **Frontend** | React, TypeScript | Renders the plateau grid and rover icons; collects plateau configuration and command strings from the player; drives step-by-step replay | Transient UI state (current view, replay cursor) |
-| **API Gateway** | nginx | Single entry point; routes `/api/v1/session*` to Mission Service, `/api/v1/commands*` to Command Service, and `/api/v1/simulation*` to Simulation Service; serves no business logic | None |
-| **Mission Service** | Python 3.12, FastAPI | Orchestrates end-to-end mission execution; holds the in-memory session (plateau, rovers, step history); calls Command Service and Simulation Service via HTTP | Active session: plateau dimensions, initial rover placements, current rover states, step history |
-| **Command Service** | Python 3.12, FastAPI | Parses raw command strings into ordered `Operation` lists; rejects unknown characters | None (stateless) |
-| **Simulation Service** | Python 3.12, FastAPI | Applies a single `Operation` to a `Rover` given `Plateau` dimensions and occupied positions; returns the new rover state or a `CommandRejection` | None (stateless) |
+| **Frontend** | React, TypeScript (compiled static bundle served by nginx) | Renders the plateau grid and rover icons; collects plateau configuration and command strings from the player; drives step-by-step replay | Transient UI state (current view, replay cursor) |
+| **API Gateway / Static Server** | nginx (port 8080 inside the container, published to host) | Single entry point; serves the compiled React SPA as static files; proxies `/api/v1/session*` to `127.0.0.1:8000`, `/api/v1/commands*` to `127.0.0.1:8001`, and `/api/v1/simulation*` to `127.0.0.1:8002`; serves no business logic | None |
+| **Mission Service** | Python 3.12, FastAPI, uvicorn (127.0.0.1:8000) | Orchestrates end-to-end mission execution; holds the in-memory session (plateau, rovers, step history); calls Command Service and Simulation Service via HTTP | Active session: plateau dimensions, initial rover placements, current rover states, step history |
+| **Command Service** | Python 3.12, FastAPI, uvicorn (127.0.0.1:8001) | Parses raw command strings into ordered `Operation` lists; rejects unknown characters | None (stateless) |
+| **Simulation Service** | Python 3.12, FastAPI, uvicorn (127.0.0.1:8002) | Applies a single `Operation` to a `Rover` given `Plateau` dimensions and occupied positions; returns the new rover state or a `CommandRejection` | None (stateless) |
 
 ### Interfaces crossing container boundaries
 
 | From | To | Protocol | Description |
 |------|----|----------|-------------|
-| Player browser | Frontend | HTTP | Static file serving of the compiled React bundle |
-| Frontend | API Gateway | HTTP/JSON | All API calls: create session, submit commands, fetch history |
-| API Gateway | Mission Service | HTTP/JSON | Proxied session management and command submission |
-| API Gateway | Command Service | HTTP/JSON | Proxied command parsing requests |
-| API Gateway | Simulation Service | HTTP/JSON | Proxied move execution requests |
-| Mission Service | Command Service | HTTP/JSON | `POST /api/v1/commands/parse`: parse a command string |
-| Mission Service | Simulation Service | HTTP/JSON | `POST /api/v1/simulation/move`: execute one move |
+| Player browser | nginx (API Gateway / Static Server) | HTTP | Retrieves the compiled React SPA and all subsequent API calls on the same origin |
+| nginx | Mission Service | HTTP/JSON | Proxied session management and command submission (`127.0.0.1:8000`) |
+| nginx | Command Service | HTTP/JSON | Proxied command parsing requests (`127.0.0.1:8001`) |
+| nginx | Simulation Service | HTTP/JSON | Proxied move execution requests (`127.0.0.1:8002`) |
+| Mission Service | Command Service | HTTP/JSON | `POST /api/v1/commands/parse`: parse a command string (`http://127.0.0.1:8001`) |
+| Mission Service | Simulation Service | HTTP/JSON | `POST /api/v1/simulation/move`: execute one move (`http://127.0.0.1:8002`) |
 
 ---
 
@@ -75,7 +74,7 @@ Stateless. Exposes one endpoint and contains only domain and interface layers.
 | Component | Layer | Responsibility |
 |-----------|-------|----------------|
 | **API Router** | Interface | Receives `POST /api/v1/simulation/move`; validates input; returns new `Rover` state or `CommandRejection` |
-| **Simulation** | Domain | Given a `Rover`, an `Operation`, a `Plateau`, and a `frozenset[Position]` of occupied positions of all rovers *except* the moving one, returns a new immutable `Rover` (updated position and heading) or a `CommandRejection` |
+| **Simulation** | Domain | Given a `Rover`, an `Operation`, a `Plateau`, and a `frozenset[Position]` of occupied positions of all rovers *except* the moving one, returns a new immutable `Rover` (updated position and heading) or a `CommandRejection`; the plateau bounds are inclusive (valid x: 0 to width, valid y: 0 to height) |
 
 ---
 
@@ -88,7 +87,7 @@ Stateless. Exposes one endpoint and contains only domain and interface layers.
 | **App** | Root component; manages global React state: plateau config, rover list, full step history, replay cursor | Session plateau, rover states, step history, replay cursor index |
 | **Plateau Form** | Collects upper-right coordinates and initial rover positions and headings from the player | None |
 | **Command Form** | Collects command strings per rover and triggers submission via API Client | None |
-| **Grid View** | Renders the plateau as a 2D grid; positions and orients rover icons from the state App passes as props | None (purely presentational) |
+| **Grid View** | Renders the plateau as a 2D grid with `(width+1) x (height+1)` cells (bounds inclusive: x in 0..width, y in 0..height); positions and orients rover icons from the state App passes as props | None (purely presentational) |
 | **Replay Controls** | Steps the replay cursor forward and backward; updates the cursor in App, which derives the display state for Grid View from the step history at that cursor index | Replay cursor index (lifted to App) |
 | **API Client** | Centralises all `fetch` calls to the API Gateway; serialises request bodies; deserialises and types responses | None |
 
@@ -111,7 +110,7 @@ Stateless. Exposes one endpoint and contains only domain and interface layers.
 
 | Type | BC / Service | Kind | Description |
 |------|-------------|------|-------------|
-| `Plateau` | Simulation | Value object | Immutable `(width, height)`; used to check boundary violations |
+| `Plateau` | Simulation | Value object | Immutable `(width, height)`; valid positions are `0..width` and `0..height` inclusive (a plateau of `5 5` has 36 cells: x in 0-5, y in 0-5); used to check boundary violations |
 | `Heading` | Simulation | Enum | `N`, `E`, `S`, `W` |
 | `Position` | Simulation | Value object | Immutable `(x, y)` coordinates; hashable so a `frozenset[Position]` can represent occupied cells |
 | `Rover` | Simulation | Value object | Immutable `(position, heading)` pair; identity tracked by index in Mission Service |

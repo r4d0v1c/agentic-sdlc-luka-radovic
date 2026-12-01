@@ -5,37 +5,36 @@ title Mars Rover - Deployment
 
 Deployment_Node(machine, "Developer Machine", "Linux / macOS / Windows") {
 
-    Deployment_Node(compose, "Docker Compose", "docker compose up") {
+    Deployment_Node(container, "mars-rover", "Docker container (docker run -p 8080:8080 mars-rover)") {
 
-        Deployment_Node(fe_node, "frontend", "Docker container") {
-            Container(frontend, "Frontend", "React, TypeScript / nginx", "Serves compiled React SPA; listens on port 80 inside the container")
-        }
+        Deployment_Node(supervisor, "supervisord", "PID 1 process supervisor") {
 
-        Deployment_Node(gw_node, "gateway", "Docker container") {
-            Container(gateway, "API Gateway", "nginx", "Reverse proxy; routes /api/v1/session* to mission:8000, /api/v1/commands* to command:8001, /api/v1/simulation* to simulation:8002; published on host port 8080")
-        }
+            Deployment_Node(nginx_node, "nginx", "port 0.0.0.0:8080 (published to host)") {
+                Container(gateway, "API Gateway / Static Server", "nginx", "Serves compiled React SPA; proxies /api/v1/session* to 127.0.0.1:8000, /api/v1/commands* to 127.0.0.1:8001, /api/v1/simulation* to 127.0.0.1:8002")
+            }
 
-        Deployment_Node(mission_node, "mission", "Docker container") {
-            Container(mission, "Mission Service", "Python 3.12, FastAPI / uvicorn", "Orchestrates missions; holds in-memory session; listens on port 8000 (internal only)")
-        }
+            Deployment_Node(mission_node, "uvicorn (Mission Service)", "port 127.0.0.1:8000") {
+                Container(mission, "Mission Service", "Python 3.12, FastAPI", "Orchestrates missions; holds in-memory session; not reachable outside the container")
+            }
 
-        Deployment_Node(command_node, "command", "Docker container") {
-            Container(command, "Command Service", "Python 3.12, FastAPI / uvicorn", "Parses command strings into Operation lists; listens on port 8001 (internal only)")
-        }
+            Deployment_Node(command_node, "uvicorn (Command Service)", "port 127.0.0.1:8001") {
+                Container(command, "Command Service", "Python 3.12, FastAPI", "Parses command strings into Operation lists; stateless; not reachable outside the container")
+            }
 
-        Deployment_Node(sim_node, "simulation", "Docker container") {
-            Container(simulation, "Simulation Service", "Python 3.12, FastAPI / uvicorn", "Executes single moves; returns new Rover state or CommandRejection; listens on port 8002 (internal only)")
+            Deployment_Node(sim_node, "uvicorn (Simulation Service)", "port 127.0.0.1:8002") {
+                Container(simulation, "Simulation Service", "Python 3.12, FastAPI", "Executes single moves; returns new Rover state or CommandRejection; stateless; not reachable outside the container")
+            }
+
         }
 
     }
 
 }
 
-Rel(frontend, gateway, "Calls REST API", "HTTP/JSON, port 8080")
-Rel(gateway, mission, "Routes session requests", "HTTP/JSON, port 8000")
-Rel(gateway, command, "Routes parse requests", "HTTP/JSON, port 8001")
-Rel(gateway, simulation, "Routes move requests", "HTTP/JSON, port 8002")
-Rel(mission, command, "POST /api/v1/commands/parse", "HTTP/JSON, port 8001")
-Rel(mission, simulation, "POST /api/v1/simulation/move", "HTTP/JSON, port 8002")
+Rel(gateway, mission, "Proxies /api/v1/session*", "HTTP/JSON, 127.0.0.1:8000")
+Rel(gateway, command, "Proxies /api/v1/commands*", "HTTP/JSON, 127.0.0.1:8001")
+Rel(gateway, simulation, "Proxies /api/v1/simulation*", "HTTP/JSON, 127.0.0.1:8002")
+Rel(mission, command, "POST /api/v1/commands/parse", "HTTP/JSON, 127.0.0.1:8001")
+Rel(mission, simulation, "POST /api/v1/simulation/move", "HTTP/JSON, 127.0.0.1:8002")
 
 @enduml

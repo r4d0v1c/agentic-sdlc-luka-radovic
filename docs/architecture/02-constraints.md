@@ -7,7 +7,7 @@
 | Python 3.12+ for the backend | The domain model and API must be implemented in Python; no other backend language is permitted |
 | FastAPI as the web framework | Chosen for async support, automatic OpenAPI docs, and Pydantic-based validation; the domain core must remain framework-independent |
 | React (TypeScript) for the frontend | The UI is a single-page application; no server-side rendering |
-| Docker Compose for local orchestration | The entire system (backend + frontend) must start with `docker compose up`; no Kubernetes or cloud infrastructure |
+| Single-container deployment | The entire system (backend + frontend) must be buildable with `docker build` and runnable with `docker run -p 8080:8080`; no Kubernetes or cloud infrastructure; Docker Compose is not used (see ADR-011) |
 | No external database | State is held in memory for the lifetime of the backend process; persistence across restarts is out of scope for this kata |
 | No authentication or authorisation | The system is local-only; there are no user accounts, tokens, or access control |
 

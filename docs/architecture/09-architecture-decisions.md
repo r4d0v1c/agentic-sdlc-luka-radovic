@@ -71,7 +71,7 @@ Use React 18 with TypeScript and Vite as the build tool.
 
 ## ADR-004: Docker Compose for local orchestration
 
-**Status:** Accepted
+**Status:** Superseded by ADR-011 (the `docker-compose.yml` is removed; the only run command is `docker build -t mars-rover .` followed by `docker run -p 8080:8080 mars-rover`)
 
 **Context:**
 The system consists of five containers that must start together and discover each other by name. The constraint is that the whole system starts with a single command on a developer machine at no infrastructure cost.
@@ -169,17 +169,17 @@ Use `pytest` for all Python tests, FastAPI's `TestClient` for in-process API int
 The domain contains three clearly separable bounded contexts: Simulation (rover state and movement rules), Command Parsing (translating raw strings into operations), and Mission (orchestrating a full mission and tracking history). An architectural style must be chosen that reflects these boundaries.
 
 **Decision:**
-Decompose the backend into three independently deployable microservices, one per bounded context, each running in its own Docker container with its own in-memory store and FastAPI process.
+Decompose the backend into three independently deployable microservices, one per bounded context, each running in its own Docker container with its own in-memory store and FastAPI process. *(Amended by ADR-011: each service runs as its own uvicorn process inside the single Docker container rather than in a separate container; the bounded context boundaries and in-memory isolation are preserved by process boundaries.)*
 
 **Rationale:**
 - Microservices enforce the bounded context boundaries at the deployment level, preventing accidental coupling that a modular monolith would only enforce by convention.
 - Each service can be built, tested, and restarted independently, which supports the Testability and Extensibility goals.
-- The kata is small enough that the operational overhead of three services is manageable with Docker Compose; the developer gains hands-on experience with microservice patterns proportionate to the academic context.
+- The kata is small enough that the operational overhead of three services is manageable; the developer gains hands-on experience with microservice patterns proportionate to the academic context. *(Amended by ADR-011: orchestration is done by supervisord inside one container rather than Docker Compose across multiple containers.)*
 - The costs are acknowledged: three network hops per command execution (Mission to Command, Mission to Simulation per operation), partial-failure surface (Command or Simulation Service unreachable), and three Dockerfiles to maintain. These are acceptable trade-offs given the academic and learning objectives.
 - Alternatives considered: modular monolith (bounded contexts as Python packages inside one process, simpler operationally, but boundaries are only enforced by convention and the architecture assignment requires microservices); serverless functions (prohibited by constraint).
 
 **Consequences:**
-- Each service has its own `Dockerfile`, `requirements.txt`, and test suite. *(Amended by ADR-010: source code lives in `src/<service>/` and tests in `tests/<service>/` at the repository root; runtime Dockerfiles remain per service.)*
+- Each service has its own `Dockerfile`, `requirements.txt`, and test suite. *(Amended by ADR-010: source code lives in `src/<service>/` and tests in `tests/<service>/` at the repository root; there is one shared root `requirements.txt`; runtime Dockerfiles are consolidated into one multi-stage root `Dockerfile` per ADR-011.)*
 - No Python types are shared between services; the HTTP contract is the integration point.
 - The Mission Service must handle downstream unavailability gracefully (503/502 responses, as defined in Chapter 8).
 
@@ -217,18 +217,51 @@ Use synchronous HTTP/JSON calls (via `httpx`) for all inter-service communicatio
 The repository must satisfy two structural demands at once. The three backend microservices (mission, command, simulation) still run as separate containers, so each needs its own runtime Dockerfile and build context. However, the project's CI pipeline expects a single root `Dockerfile` that builds one image running the full test suite in one `pytest` invocation. A `services/<name>/` layout with per-service tests and multiple test commands does not fit that pipeline. ADR-007 and ADR-008 were written assuming tests live inside each service folder, which conflicts with this requirement.
 
 **Decision:**
-Place all backend source code in `src/<service>/` and all backend tests in `tests/<service>/` at the repository root (`src/mission`, `src/command`, `src/simulation`; `tests/mission`, `tests/command`, `tests/simulation`). Contract tests live in `tests/contract/` and are excluded from the default `kata-tests` run. Add one root `Dockerfile` that builds the image `kata-tests`, which runs all unit and in-process integration tests with `docker run --rm kata-tests` (`pytest tests/ -m "not contract"`). The three services still run as separate containers; their runtime Dockerfiles stay per service (Chapter 7.3 locations) and are built with the repository root as build context.
+Place all backend source code in `src/<service>/` and all backend tests in `tests/<service>/` at the repository root (`src/mission`, `src/command`, `src/simulation`; `tests/mission`, `tests/command`, `tests/simulation`). Contract tests live in `tests/contract/` and are excluded from the default test run. Add one root multi-stage `Dockerfile` that includes a `test` stage running all unit and in-process integration tests with `docker build --target test -t mars-rover-test . && docker run --rm mars-rover-test` (`pytest tests/ -m "not contract"`), and a `runtime` stage that is the default build target for `docker build -t mars-rover .`. The three services run as separate uvicorn processes inside the runtime container; they share the same filesystem but each retains its own in-memory state.
 
 **Rationale:**
 - The project's CI pipeline uses one root Dockerfile and one pytest run; a `src/` + `tests/` layout at the repository root supports that directly with a single `COPY src/ tests/` and a single `pytest` entry point.
 - Test placement mirrors source placement (`tests/<service>/` for `src/<service>/`), so each service's tests remain discoverable and separable even though they are collected in one run.
-- Runtime images stay independent: each service keeps its own Dockerfile and requirements, preserving the microservice deployment units required by ADR-008 and ADR-004.
-- Assumption: each service's `requirements.txt` lives at `src/<service>/requirements.txt`; the root `kata-tests` image copies all three and installs a union of test dependencies (pytest, httpx, and FastAPI for `TestClient` integration tests); no production dependencies are installed that are not needed for testing.
+- Runtime images are co-located in the same multi-stage Dockerfile; the `runtime` stage contains nginx, supervisord, all three FastAPI services, and the compiled frontend bundle.
+- Assumption: a single root `requirements.txt` covers all dependencies for all three backend services; both the `test` stage and the `runtime` stage install from this file. No per-service `requirements.txt` files exist.
 - Alternatives considered: `services/<name>/` layout with per-service `tests/` and per-service pytest configurations (rejected: the project's CI pipeline uses one root Dockerfile and one pytest run, so multiple test entry points would require pipeline changes we do not control); a monorepo with a separate `tests/` repository (rejected: tests must live next to the code they cover for TDD workflow reasons).
 
 **Consequences:**
-- One additional Dockerfile exists at the repository root (`kata-tests` image) alongside the per-service runtime Dockerfiles; both must be kept in sync with the dependency manifest.
+- One root multi-stage `Dockerfile` replaces any per-service runtime Dockerfiles; both the `test` and `runtime` stages must be kept in sync with the dependency manifest.
 - ADR-007 is amended: the per-service `tests/` directories now live under `tests/<service>/` at the repository root rather than inside a service folder.
-- ADR-008 is amended: source and tests are centralised under `src/` and `tests/`, but each service keeps its own runtime Dockerfile and `requirements.txt` (at `src/<service>/requirements.txt`).
+- ADR-008 is amended: source and tests are centralised under `src/` and `tests/`, each service retains its own runtime process inside the container, and all services share one root `requirements.txt`.
 - All unit and in-process integration tests run in one image and one `pytest` invocation (`pytest tests/ -m "not contract"`), so a failing test in one service blocks the whole run; contract tests run separately on demand; per-service test selection remains possible locally via `pytest tests/<service>/`.
-- Service runtime Dockerfiles must use the repository root as build context (they copy from `src/<service>/`), which slightly increases each build context size.
+- Service source directories use the repository root as the Docker build context (they are copied from `src/<service>/`), which is consistent with the single multi-stage Dockerfile approach.
+
+---
+
+## ADR-011: Single-container deployment
+
+**Status:** Accepted
+
+**Context:**
+Module 6 of the course grades the submission by running `docker build -t mars-rover .` followed by `docker run -p 8080:8080 mars-rover`. This requires the entire system (nginx, three FastAPI microservices, and the React SPA) to be packaged into one Docker image and started with a single `docker run` command. ADR-004 specified Docker Compose as the orchestrator, which is incompatible with this grading requirement because Compose starts multiple containers rather than one.
+
+**Decision:**
+Package the whole system as a single Docker image built from the root multi-stage `Dockerfile`. At runtime, supervisord (PID 1) starts and supervises four processes inside the container: nginx on `0.0.0.0:8080`, and three uvicorn processes for Mission Service (`127.0.0.1:8000`), Command Service (`127.0.0.1:8001`), and Simulation Service (`127.0.0.1:8002`). nginx serves the compiled React SPA as static files and proxies API requests to the three uvicorn processes. supervisord is configured to restart crashed processes and to redirect all process output to stdout so that `docker logs` aggregates all logs in one stream. Docker Compose is removed as a runtime requirement (the container orchestration part of ADR-004 is superseded).
+
+The run command is:
+```
+docker build -t mars-rover .
+docker run -p 8080:8080 mars-rover
+```
+
+**Rationale:**
+- The grading script uses `docker build` and `docker run`; Docker Compose cannot satisfy this requirement without wrapping it in a shell script, which would obscure the intent.
+- supervisord is a lightweight, well-established process supervisor that runs as PID 1 inside a container. It handles process lifecycle, restarts on failure, and log forwarding to stdout without requiring a full init system.
+- Binding the three uvicorn processes to `127.0.0.1` (loopback) keeps them unreachable from outside the container; nginx is the only process bound to `0.0.0.0`.
+- Because the SPA is served by the same nginx instance that proxies the API, the browser sees one origin for both static assets and API calls. No CORS configuration is needed, which removes a class of configuration errors.
+- The multi-stage Dockerfile keeps the `test` stage independent so the test suite can still be run without the full runtime: `docker build --target test -t mars-rover-test . && docker run --rm mars-rover-test`.
+- Alternatives considered: (1) Keep Docker Compose - rejected because Module 6 grades `docker build` and `docker run`; a Compose-based run would not satisfy the grading requirement. (2) Merge the three FastAPI services into one uvicorn process - rejected because it changes the microservice architecture (bounded context separation, independent in-memory stores) established in ADR-008, which is a core architectural principle. (3) Use a shell script as the container entrypoint instead of supervisord - rejected because a plain shell script does not restart crashed processes and does not provide clean log forwarding to stdout.
+
+**Consequences:**
+- ADR-004 (Docker Compose) is superseded; `docker-compose.yml` is removed from the repository. The only run command is `docker build -t mars-rover .` followed by `docker run -p 8080:8080 mars-rover`.
+- All five logical components (nginx, Mission Service, Command Service, Simulation Service, compiled frontend) share one container process namespace and one filesystem; in-memory state isolation between services is maintained by process boundaries, not container boundaries.
+- supervisord configuration (`supervisord.conf`) must be maintained alongside the `Dockerfile`; adding a new process requires updating both files.
+- If the system is ever deployed beyond the kata context, the single-container model limits independent scaling of the microservices; migrating back to separate containers would require reverting to Docker Compose or Kubernetes, which is an accepted future cost.
+- Service URLs for inter-service calls change from Docker Compose DNS names (`http://command:8001`) to loopback addresses (`http://127.0.0.1:8001`); the defaults for `COMMAND_SERVICE_URL` and `SIMULATION_SERVICE_URL` environment variables are updated accordingly.

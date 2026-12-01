@@ -2,9 +2,9 @@
 
 ## 8.1 Authentication and Authorisation
 
-The system is local-only with no user accounts, tokens, or access control (constraint from Chapter 2). No authentication or authorisation layer is implemented. All requests arriving at the API Gateway are accepted without any identity check.
+The system is local-only with no user accounts, tokens, or access control (constraint from Chapter 2). No authentication or authorisation layer is implemented. All requests arriving at nginx are accepted without any identity check.
 
-If the system were ever exposed beyond localhost, an authentication layer (e.g. HTTP Basic or a token header) would need to be added at the API Gateway before any service processes a request.
+If the system were ever exposed beyond localhost, an authentication layer (e.g. HTTP Basic or a token header) would need to be added at nginx before any service processes a request.
 
 ---
 
@@ -60,13 +60,13 @@ The API Client wraps every `fetch` call. On a non-2xx response it reads the JSON
 
 ## 8.4 Logging and Monitoring
 
-The system is a local kata with no production observability requirements. The following minimal logging policy applies:
+The system is a local kata with no production observability requirements. All processes run under supervisord with `nodaemon=true`; supervisord is configured to redirect each process's stdout and stderr to its own stdout, so all logs appear in the output of `docker logs <container>`.
 
-| Service | What is logged | Where |
-|---------|---------------|-------|
-| All FastAPI services | Incoming request method and path, response status, latency (via uvicorn access log) | stdout, visible via `docker compose logs` |
+| Process | What is logged | Channel |
+|---------|---------------|---------|
+| All FastAPI services | Incoming request method and path, response status, latency (via uvicorn access log) | stdout, forwarded by supervisord |
 | Mission Service | Session created/reset; command string received; each step result (operation, rover index, rejection if any) | stdout at `INFO` level using Python `logging` |
-| nginx gateway | Access log (method, path, upstream, status) | stdout |
+| nginx | Access log (method, path, upstream, status) | stdout, forwarded by supervisord |
 
 Log level is controlled by an environment variable `LOG_LEVEL` (default `INFO`). No log aggregation, tracing, or metrics are set up for this kata.
 
@@ -74,29 +74,27 @@ Log level is controlled by an environment variable `LOG_LEVEL` (default `INFO`).
 
 ## 8.5 Configuration
 
-Each service is configured entirely through environment variables, with defaults suitable for local development. No secrets are involved (no auth, no database passwords).
+Each service is configured entirely through environment variables, with defaults suitable for running inside the single Docker container. No secrets are involved (no auth, no database passwords). Environment variables are set at image build time or passed to `docker run` with `-e`.
 
 | Variable | Service | Default | Description |
 |----------|---------|---------|-------------|
 | `LOG_LEVEL` | All backend services | `INFO` | Python logging level |
-| `COMMAND_SERVICE_URL` | Mission Service | `http://command:8001` | Base URL of the Command Service |
-| `SIMULATION_SERVICE_URL` | Mission Service | `http://simulation:8002` | Base URL of the Simulation Service |
-| `UVICORN_HOST` | All backend services | `0.0.0.0` | Bind address inside the container |
+| `COMMAND_SERVICE_URL` | Mission Service | `http://127.0.0.1:8001` | Base URL of the Command Service (loopback inside the container) |
+| `SIMULATION_SERVICE_URL` | Mission Service | `http://127.0.0.1:8002` | Base URL of the Simulation Service (loopback inside the container) |
+| `UVICORN_HOST` | All backend services | `127.0.0.1` | Bind address inside the container (loopback; not reachable externally) |
 | `UVICORN_PORT` | Mission / Command / Simulation | `8000` / `8001` / `8002` | Listening port inside the container |
-
-Environment variables are set in `docker-compose.yml`. No `.env` secrets file is required.
 
 ---
 
 ## 8.6 Testing Strategy
 
-Each service is tested independently. Tests are written before the production code they cover (TDD). All unit and in-process integration tests run in the `kata-tests` image, built by the root Dockerfile, via `docker run --rm kata-tests`; contract tests run on demand against a started stack.
+Each service is tested independently. Tests are written before the production code they cover (TDD). All unit and in-process integration tests run in the `test` stage of the root multi-stage Dockerfile via `docker build --target test -t mars-rover-test . && docker run --rm mars-rover-test`; contract tests run on demand against the running container.
 
 | Layer | Tool | Scope |
 |-------|------|-------|
 | Domain unit tests | `pytest` | Pure Python domain logic (rover movement, command parsing, collision detection); no HTTP, no I/O |
 | Service integration tests | `pytest` + FastAPI `TestClient` | API Router to domain, in-process; no real HTTP server started |
-| Inter-service contract tests | `pytest` + `httpx` against a live container | Mission Service calling real Command and Simulation containers; live in `tests/contract/` and excluded from the default `kata-tests` run (Assumption: marked with the pytest marker `contract`, deselected by default). To run them: start the stack with `docker compose up -d mission command simulation`, then `pytest tests/contract/ -m contract` locally or inside `kata-tests` with `COMMAND_SERVICE_URL`/`SIMULATION_SERVICE_URL` pointing at the running containers |
+| Inter-service contract tests | `pytest` + `httpx` against the running container | Contract and end-to-end tests in `tests/contract/`; excluded from the default Python test run (marked with the pytest marker `contract`). To run: `docker run -d -p 8080:8080 mars-rover`, then `pytest tests/contract -m contract` with `GATEWAY_URL=http://localhost:8080` |
 | Frontend unit tests | Vitest + React Testing Library | Individual React components in isolation |
 | Frontend integration tests | Vitest + mock API Client | App component with mocked HTTP responses |
 

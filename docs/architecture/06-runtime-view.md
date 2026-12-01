@@ -1,6 +1,6 @@
 # 6. Runtime View
 
-This chapter shows the five key runtime scenarios as sequence diagrams. All service-to-service calls cross the Docker Compose container network over HTTP/JSON. The Frontend never calls a backend service directly; every request is routed through the API Gateway (nginx).
+This chapter shows the five key runtime scenarios as sequence diagrams. All service-to-service calls go over HTTP/JSON on the container loopback interface. The Frontend never calls a backend service directly; every request is routed through nginx (API Gateway).
 
 ---
 
@@ -67,7 +67,7 @@ A `MOVE_FORWARD` would take a rover outside the plateau boundary. Behaviour is i
 **Walkthrough:**
 
 1. The player submits `"M"` for rover 0, which is at a plateau edge facing outward.
-2. The Simulation Service computes the target cell and finds it falls outside `(0,0)–(width,height)`.
+2. The Simulation Service computes the target cell and finds it falls outside the inclusive bounds `(0,0)-(width,height)`.
 3. It returns `{ rover: unchanged, rejection: "OUT_OF_BOUNDS" }`.
 4. The Mission Service keeps rover 0's position, appends a `Step` with `rejection: "OUT_OF_BOUNDS"`, saves the session, and responds with HTTP 200.
 5. The Frontend renders rover 0 in its original position and marks the step with an out-of-bounds indicator.

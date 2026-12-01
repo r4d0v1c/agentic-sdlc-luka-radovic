@@ -9,7 +9,7 @@ The five quality goals from Chapter 1, ordered by priority, with the architectur
 | 1 | **Correctness** | Pure domain value objects; TDD; no business rules in HTTP handlers | All kata examples produce the specified output; domain unit test suite passes with 0 failures; collision and OOB rules enforced on every move |
 | 2 | **Usability** | React SPA with live grid; step-by-step replay driven from local history; structured error messages surfaced to the player | Player can complete a full session (configure, command, replay) without reading documentation; error messages identify the invalid input by field and reason |
 | 3 | **Testability** | Domain layer has zero framework dependencies; each service tested in isolation; TDD discipline enforced | Domain layer covered by unit tests runnable with `pytest` alone (no Docker, no network); API layer covered by in-process integration tests; overall line coverage >= 80% per service |
-| 4 | **Simplicity** | In-memory state; Docker Compose one-command startup; no auth, no broker, no cloud | System starts with `docker compose up --build` in under 2 minutes on a developer machine with a warm Docker cache; no manual configuration steps required |
+| 4 | **Simplicity** | In-memory state; single `docker build` + `docker run` startup; supervisord manages all processes; no auth, no broker, no cloud | System starts with `docker build -t mars-rover . && docker run -p 8080:8080 mars-rover` in under 2 minutes on a developer machine with a warm Docker cache; no manual configuration steps required |
 | 5 | **Extensibility** | Command-dispatch pattern; inward-dependency rule; no shared types between services | Adding a new command type (e.g. `B` for reverse) requires changes only to the Command Service domain and the Simulation Service domain; no changes to Mission Service, gateway, or frontend API Client |
 
 ---
@@ -65,9 +65,9 @@ The five quality goals from Chapter 1, ordered by priority, with the architectur
 | Attribute | Value |
 |-----------|-------|
 | **Quality goal** | Simplicity |
-| **Stimulus** | Developer clones the repository on a machine with Docker Compose installed and runs `docker compose up --build` |
-| **Response** | All five containers start; the UI is reachable at `http://localhost:3000`; the API is reachable at `http://localhost:8080/api/v1/` |
-| **Measure** | Full startup completes in under 2 minutes on a machine with a warm Docker layer cache; no manual steps (no database migration, no seed script, no config file editing) are required |
+| **Stimulus** | Developer clones the repository on a machine with Docker installed and runs `docker build -t mars-rover . && docker run -p 8080:8080 mars-rover` |
+| **Response** | The container starts; the UI is reachable at `http://localhost:8080`; the API is reachable at `http://localhost:8080/api/v1/` |
+| **Measure** | Full startup (build + run) completes in under 2 minutes on a machine with a warm Docker layer cache; no manual steps (no database migration, no seed script, no config file editing) are required |
 
 ---
 

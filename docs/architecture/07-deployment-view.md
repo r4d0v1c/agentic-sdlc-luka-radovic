@@ -2,33 +2,51 @@
 
 ## 7.1 Infrastructure
 
-The entire system runs on a single developer machine under Docker Compose. There is no cloud, no Kubernetes, and no paid infrastructure. A single `docker compose up` starts all five containers.
+The entire system is packaged as a single Docker image built from the root multi-stage `Dockerfile`. Running the image with `docker run -p 8080:8080 mars-rover` starts all processes inside one container. There is no cloud, no Kubernetes, and no paid infrastructure.
+
+```
+docker build -t mars-rover .
+docker run -p 8080:8080 mars-rover
+```
+
+The player opens `http://localhost:8080` to access the UI and the API.
 
 ![C4 Deployment](diagrams/c4-deployment.svg)
 
-### Containers and port mapping
+### Processes inside the container
 
-| Docker Compose service | Image built from | Internal port | Published on host | Notes |
-|------------------------|-----------------|---------------|-------------------|-------|
-| `frontend` | `frontend/Dockerfile` | 80 | 3000 | nginx serves the compiled React SPA |
-| `gateway` | `gateway/nginx.conf` (official nginx image) | 80 | 8080 | Single externally reachable entry point for the API |
-| `mission` | `services/mission/Dockerfile` (repository root as build context) | 8000 | (internal only) | Reachable on the compose network as `mission:8000` |
-| `command` | `services/command/Dockerfile` (repository root as build context) | 8001 | (internal only) | Reachable on the compose network as `command:8001` |
-| `simulation` | `services/simulation/Dockerfile` (repository root as build context) | 8002 | (internal only) | Reachable on the compose network as `simulation:8002` |
+supervisord is the container's PID 1. It starts the following processes and restarts any that crash:
 
-The player opens `http://localhost:3000` to access the UI. The SPA reaches the backend via `http://localhost:8080/api/v1/...`. The three microservice ports are not published to the host; they are only reachable within the Docker Compose network, enforcing that all external traffic passes through the gateway.
+| Process | Listens on | Description |
+|---------|-----------|-------------|
+| nginx | 0.0.0.0:8080 (published to host) | Serves the compiled React SPA as static files; proxies API requests to the three uvicorn processes |
+| uvicorn (Mission Service) | 127.0.0.1:8000 | FastAPI application; orchestrates missions; holds in-memory session state |
+| uvicorn (Command Service) | 127.0.0.1:8001 | FastAPI application; parses command strings into Operation lists; stateless |
+| uvicorn (Simulation Service) | 127.0.0.1:8002 | FastAPI application; applies a single Operation to a Rover; stateless |
 
-### nginx routing rules (gateway)
+The three uvicorn processes bind to the loopback address `127.0.0.1` and are not reachable from outside the container. All external traffic enters through nginx on port 8080.
+
+### nginx routing rules
 
 | URL prefix | Proxied to |
 |------------|-----------|
-| `/api/v1/session` | `http://mission:8000` |
-| `/api/v1/commands` | `http://command:8001` |
-| `/api/v1/simulation` | `http://simulation:8002` |
+| `/api/v1/session*` | `http://127.0.0.1:8000` |
+| `/api/v1/commands*` | `http://127.0.0.1:8001` |
+| `/api/v1/simulation*` | `http://127.0.0.1:8002` |
+| `/*` (all other paths) | Serve static files from the compiled React SPA |
 
-### Container network
+Because the SPA and the API are served from the same origin, no CORS headers are needed.
 
-All five containers join a single Docker Compose bridge network (`mars-rover-net`). Services discover each other by their Compose service name (e.g. `mission`, `command`, `simulation`). No external DNS or service registry is required.
+### Multi-stage Dockerfile structure
+
+| Stage | Base image | Purpose |
+|-------|-----------|---------|
+| `frontend-build` | `node:20-alpine` | Installs npm dependencies and compiles the React SPA to a static bundle |
+| `frontend-test` | `node:20-alpine` | Installs npm dependencies and runs `vitest run` |
+| `test` | `python:3.12-slim` | Installs all Python dependencies from root `requirements.txt` and runs `pytest tests/ -m "not contract"` |
+| `runtime` (default) | `python:3.12-slim` | Copies the compiled frontend bundle and backend source; installs nginx and supervisord; exposes port 8080; CMD starts supervisord |
+
+The `test` stage is used by CI to verify the Python test suite: `docker build --target test -t mars-rover-test . && docker run --rm mars-rover-test`. The `frontend-test` stage runs the frontend tests: `docker build --target frontend-test -t mars-rover-frontend-test . && docker run --rm mars-rover-frontend-test`. The default `docker build` produces the `runtime` stage.
 
 ---
 
@@ -36,25 +54,23 @@ All five containers join a single Docker Compose bridge network (`mars-rover-net
 
 | Environment | Description | How to run |
 |-------------|-------------|-----------|
-| **Local development** | All five containers on the developer machine | `docker compose up --build` |
-| **Local development (services only)** | Backend services started without rebuilding the frontend image | `docker compose up mission command simulation gateway` |
-| **CI / test run** | Unit and in-process integration tests run in one image; no Docker Compose required | `docker build -t kata-tests . && docker run --rm kata-tests` |
-| **Contract test run** | Inter-service contract tests against a started stack | `docker compose up -d mission command simulation` then `pytest tests/contract/ -m contract` |
+| **Local run** | Full system in one container | `docker build -t mars-rover . && docker run -p 8080:8080 mars-rover` |
+| **CI / Python test run** | Python unit and integration tests only, no nginx or frontend | `docker build --target test -t mars-rover-test . && docker run --rm mars-rover-test` |
+| **CI / Frontend test run** | Frontend tests only, no backend | `docker build --target frontend-test -t mars-rover-frontend-test . && docker run --rm mars-rover-frontend-test` |
+| **End-to-end / contract test run** | Contract and end-to-end tests against the running container | `docker run -d -p 8080:8080 mars-rover`, then `pytest tests/contract -m contract` with `GATEWAY_URL=http://localhost:8080` |
+| **Local development (native)** | Backend services started directly with uvicorn; frontend with Vite dev server | `uvicorn src.mission.app:app --port 8000`, `uvicorn src.command.app:app --port 8001`, `uvicorn src.simulation.app:app --port 8002`; `npm run dev` in `frontend/` |
 
 There is no staging or production environment; the system is local-only by constraint (Chapter 2).
 
 ---
 
-## 7.3 Microservice-to-container mapping
+## 7.3 Microservice-to-process mapping
 
-| Bounded context | Microservice | Compose service | Dockerfile location | Source location | Test location |
-|----------------|-------------|-----------------|---------------------|-----------------|---------------|
-| Mission | Mission Service | `mission` | `services/mission/Dockerfile` | `src/mission/` | `tests/mission/` |
-| Command Parsing | Command Service | `command` | `services/command/Dockerfile` | `src/command/` | `tests/command/` |
-| Simulation | Simulation Service | `simulation` | `services/simulation/Dockerfile` | `src/simulation/` | `tests/simulation/` |
-| N/A | Frontend | `frontend` | `frontend/Dockerfile` | `frontend/src/` | `frontend/src/` (co-located Vitest tests) |
-| N/A | API Gateway | `gateway` | `gateway/` (nginx config + official image) | N/A | N/A |
+| Bounded context | Microservice | Process inside container | Source location | Test location |
+|----------------|-------------|--------------------------|-----------------|---------------|
+| Mission | Mission Service | uvicorn on 127.0.0.1:8000 | `src/mission/` | `tests/mission/` |
+| Command Parsing | Command Service | uvicorn on 127.0.0.1:8001 | `src/command/` | `tests/command/` |
+| Simulation | Simulation Service | uvicorn on 127.0.0.1:8002 | `src/simulation/` | `tests/simulation/` |
+| N/A | Frontend (compiled bundle) | nginx static files | `frontend/src/` | `frontend/src/` (co-located Vitest tests) |
 
-**Test image:** a single root `Dockerfile` builds the image `kata-tests`. Running `docker run --rm kata-tests` collects and runs all unit and in-process integration tests in one `pytest` invocation (`pytest tests/ -m "not contract"`). Contract tests live in `tests/contract/`, are marked with the pytest marker `contract`, and are deselected in the default run because they need a live stack (Assumption). Per-service selection is available locally: `pytest tests/mission/`, `pytest tests/command/`, `pytest tests/simulation/`.
-
-Each Python service Dockerfile uses the repository root as build context and copies only `src/<service>/` and the service's `requirements.txt` (located at `src/<service>/requirements.txt` - Assumption). The pattern: base image `python:3.12-slim`, install dependencies from `src/<service>/requirements.txt`, copy `src/<service>/`, run `uvicorn` on the declared port. The frontend Dockerfile uses a two-stage build: `node:20-alpine` to compile the React app, then `nginx:alpine` to serve the static bundle.
+Each service's source code at `src/<service>/` is copied into both the `test` and `runtime` stages. All three services share one root `requirements.txt`; both stages install from it. The `test` stage also copies the `tests/` directory and runs `pytest tests/ -m "not contract"` as its CMD.
