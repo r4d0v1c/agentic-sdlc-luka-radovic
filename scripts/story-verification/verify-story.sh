@@ -7,6 +7,7 @@
 #   4. backend, frontend and end-to-end suites pass in Docker on fresh images
 #   5. the working tree is clean (orchestrator-log/ holds the loop's local log and is ignored)
 #   6. every frontend component is rendered by the app (no component lives only in its test)
+#   7. scenarios were first implemented in the order INFRA, BE, FE, E2E (story-level scenarios)
 # Usage: scripts/story-verification/verify-story.sh <STORY-ID> [--skip-suites]
 set -uo pipefail
 
@@ -60,7 +61,7 @@ def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
-commits = [line.split("\x1f", 1) for line in git("log", "--all", "--format=%H%x1f%s").splitlines()]
+commits = [line.split("\x1f", 2) for line in git("log", "--all", "--format=%H%x1f%ct%x1f%s").splitlines()]
 changed_files = {}
 
 
@@ -90,15 +91,24 @@ def numbers_in(subject, prefix):
     return numbers
 
 
-def committed(scenario_id, test_paths):
+def implemented_at(scenario_id, test_paths):
+    """Time of the first commit that names the scenario and changes its test."""
     prefix, number = scenario_id.rsplit("-S", 1)
-    return any(
-        int(number) in numbers_in(subject, prefix) and files_of(sha) & test_paths
-        for sha, subject in commits
-    )
+    times = [
+        int(when)
+        for sha, when, subject in commits
+        if int(number) in numbers_in(subject, prefix) and files_of(sha) & test_paths
+    ]
+    return min(times) if times else None
 
 
-missing_tests, missing_commits = [], []
+def layer_of(scenario_id):
+    if "-STORY-" in scenario_id:
+        return "E2E"
+    return scenario_id.split("-")[1]
+
+
+missing_tests, missing_commits, first_commit = [], [], {}
 for scenario_id in ids:
     if scenario_id in exempt:
         print(f"INFO  {scenario_id} accepted by exemption: {exempt[scenario_id]}")
@@ -106,8 +116,12 @@ for scenario_id in ids:
     test_paths = tests_of(scenario_id)
     if not test_paths:
         missing_tests.append(scenario_id)
-    elif not committed(scenario_id, test_paths):
+        continue
+    when = implemented_at(scenario_id, test_paths)
+    if when is None:
         missing_commits.append(scenario_id)
+    else:
+        first_commit[scenario_id] = when
 
 if missing_tests:
     print("FAIL  2. scenarios without a test: " + ", ".join(missing_tests))
@@ -133,7 +147,25 @@ if orphans:
     print("FAIL  6. components not rendered by the app: " + ", ".join(sorted(orphans)))
 else:
     print("PASS  6. every frontend component is rendered by the app")
-sys.exit(1 if missing_tests or missing_commits or orphans else 0)
+order_violations = []
+order_key = f"ORDER:{story}"
+if order_key in exempt:
+    print(f"INFO  order check of {story} accepted by exemption: {exempt[order_key]}")
+else:
+    layers = ["INFRA", "BE", "FE", "E2E"]
+    for earlier_index, earlier in enumerate(layers):
+        for later in layers[earlier_index + 1 :]:
+            for later_id, later_time in first_commit.items():
+                if layer_of(later_id) != later:
+                    continue
+                for earlier_id, earlier_time in first_commit.items():
+                    if layer_of(earlier_id) == earlier and earlier_time > later_time:
+                        order_violations.append(f"{later_id} before {earlier_id}")
+if order_violations:
+    print("FAIL  7. INFRA, BE, FE, E2E order broken: " + ", ".join(sorted(set(order_violations))[:10]))
+elif order_key not in exempt:
+    print("PASS  7. scenarios were first implemented in the order INFRA, BE, FE, E2E")
+sys.exit(1 if missing_tests or missing_commits or orphans or order_violations else 0)
 PY
 then :; else FAILED=1; fi
 
