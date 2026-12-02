@@ -3,9 +3,10 @@
 # Exits 0 only when every exit criterion of the story holds:
 #   1. the story bundle exists and lists its scenarios
 #   2. every scenario has a test that names its Scenario ID
-#   3. every scenario is referenced by a commit
+#   3. every scenario is named by a commit that also changes the file holding its test
 #   4. backend, frontend and end-to-end suites pass in Docker on fresh images
-#   5. the working tree is clean (orchestrator-log/ holds the loop's own log and is ignored)
+#   5. the working tree is clean (orchestrator-log/ holds the loop's local log and is ignored)
+#   6. every frontend component is rendered by the app (no component lives only in its test)
 # Usage: scripts/story-verification/verify-story.sh <STORY-ID> [--skip-suites]
 set -uo pipefail
 
@@ -17,7 +18,7 @@ FAILED=0
 pass() { echo "PASS  $1"; }
 fail() { echo "FAIL  $1"; FAILED=1; }
 
-# Criteria 1 to 3 (traceability): parse the bundle, tests and commit subjects.
+# Criteria 1 to 3 (traceability) and 6 (reachable components).
 if python3 - "$STORY" <<'PY'
 import pathlib
 import re
@@ -48,34 +49,53 @@ if exemptions.exists():
             scenario, reason = (part.strip() for part in line.split("|", 1))
             exempt[scenario] = reason
 
-test_text = "".join(
-    path.read_text()
+test_files = {
+    str(path): path.read_text()
     for pattern in ("tests/**/*.py", "frontend/src/**/*.test.ts", "frontend/src/**/*.test.tsx")
     for path in pathlib.Path(".").glob(pattern)
-)
-subjects = subprocess.run(
-    ["git", "log", "--all", "--format=%s"], capture_output=True, text=True, check=True
-).stdout.splitlines()
+}
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
+
+
+commits = [line.split("\x1f", 1) for line in git("log", "--all", "--format=%H%x1f%s").splitlines()]
+changed_files = {}
+
+
+def files_of(sha):
+    if sha not in changed_files:
+        changed_files[sha] = set(git("show", "--name-only", "--format=", sha).split())
+    return changed_files[sha]
 
 
 def snake(scenario_id):
     return re.sub(r"[-.]", "_", scenario_id.lower())
 
 
+def tests_of(scenario_id):
+    return {path for path, body in test_files.items() if scenario_id in body or snake(scenario_id) in body}
+
+
 def numbers_in(subject, prefix):
     numbers = set()
-    for match in re.finditer(re.escape(prefix) + r"-(S\d+(?:\s*(?:\.\.|to|and|,)\s*S?\d+)*)", subject):
+    pattern = re.escape(prefix) + r"-(S\d+(?:\s*(?:\.\.|through|to|and|,)\s*S?\d+)*)"
+    for match in re.finditer(pattern, subject):
         found = [int(n) for n in re.findall(r"\d+", match.group(1))]
-        if re.search(r"\.\.|to", match.group(1)) and len(found) == 2:
+        if re.search(r"\.\.|through|to", match.group(1)) and len(found) == 2:
             numbers.update(range(found[0], found[1] + 1))
         else:
             numbers.update(found)
     return numbers
 
 
-def committed(scenario_id):
+def committed(scenario_id, test_paths):
     prefix, number = scenario_id.rsplit("-S", 1)
-    return any(int(number) in numbers_in(subject, prefix) for subject in subjects)
+    return any(
+        int(number) in numbers_in(subject, prefix) and files_of(sha) & test_paths
+        for sha, subject in commits
+    )
 
 
 missing_tests, missing_commits = [], []
@@ -83,9 +103,10 @@ for scenario_id in ids:
     if scenario_id in exempt:
         print(f"INFO  {scenario_id} accepted by exemption: {exempt[scenario_id]}")
         continue
-    if scenario_id not in test_text and snake(scenario_id) not in test_text:
+    test_paths = tests_of(scenario_id)
+    if not test_paths:
         missing_tests.append(scenario_id)
-    if not committed(scenario_id):
+    elif not committed(scenario_id, test_paths):
         missing_commits.append(scenario_id)
 
 if missing_tests:
@@ -93,10 +114,26 @@ if missing_tests:
 else:
     print("PASS  2. every scenario has a test naming its Scenario ID")
 if missing_commits:
-    print("FAIL  3. scenarios without a commit: " + ", ".join(missing_commits))
+    print("FAIL  3. scenarios without a commit that also changes their test: " + ", ".join(missing_commits))
 else:
-    print("PASS  3. every scenario is referenced by a commit")
-sys.exit(1 if missing_tests or missing_commits else 0)
+    print("PASS  3. every scenario is named by a commit that also changes its test")
+
+sources = [p for p in pathlib.Path("frontend/src").rglob("*.tsx") if ".test." not in p.name]
+orphans = [
+    component.stem
+    for component in pathlib.Path("frontend/src/components").glob("*.tsx")
+    if ".test." not in component.name
+    and not any(
+        re.search(rf"from \"\./(components/)?{component.stem}\"", source.read_text())
+        for source in sources
+        if source != component
+    )
+]
+if orphans:
+    print("FAIL  6. components not rendered by the app: " + ", ".join(sorted(orphans)))
+else:
+    print("PASS  6. every frontend component is rendered by the app")
+sys.exit(1 if missing_tests or missing_commits or orphans else 0)
 PY
 then :; else FAILED=1; fi
 
