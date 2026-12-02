@@ -102,6 +102,50 @@ def get_command_client() -> CommandClient:
     return _command_client
 
 
+class SimulationClient(ABC):
+    """Port: applies a single Operation to a Rover on the Simulation Service."""
+
+    @abstractmethod
+    def move(
+        self,
+        rover: dict,
+        operation: str,
+        plateau: dict,
+        occupied_positions: list[dict],
+    ) -> dict:
+        raise NotImplementedError
+
+
+class HttpSimulationClient(SimulationClient):
+    """Adapter: calls POST /api/v1/simulation/move on the Simulation Service."""
+
+    def __init__(self, base_url: str) -> None:
+        self._base_url = base_url
+
+    def move(self, rover, operation, plateau, occupied_positions):
+        response = httpx.post(
+            f"{self._base_url}/api/v1/simulation/move",
+            json={
+                "rover": rover,
+                "operation": operation,
+                "plateau": plateau,
+                "occupied_positions": occupied_positions,
+            },
+        )
+        response.raise_for_status()
+        return response.json()
+
+
+_simulation_client = HttpSimulationClient(
+    base_url=os.environ.get("SIMULATION_SERVICE_URL", "http://127.0.0.1:8002")
+)
+
+
+def get_simulation_client() -> SimulationClient:
+    """FastAPI dependency: returns the active SimulationClient."""
+    return _simulation_client
+
+
 @app.exception_handler(OverlappingRoversError)
 def overlapping_rovers_handler(request, exc: OverlappingRoversError):
     return JSONResponse(
@@ -185,14 +229,49 @@ def submit_commands(
     body: CommandsRequestSchema,
     repo: SessionRepository = Depends(get_repository),
     command_client: CommandClient = Depends(get_command_client),
+    simulation_client: SimulationClient = Depends(get_simulation_client),
 ) -> dict:
-    """Parse phase: load session and get Operation list from Command Service.
+    """Execute the full command cycle: parse, simulate, record, save.
 
-    COMMAND-BE-001.2.
+    COMMAND-BE-001.2 (parse phase) and SIMULATION-BE-001.2 (simulation loop,
+    Chapter 6.2 steps 5-8).
     """
-    repo.load()  # raises SessionNotFoundError if no session
+    session = repo.load()  # raises SessionNotFoundError if no session
     logger.info("Command string received for rover %d", body.rover_index)
-    _operations = command_client.parse(body.commands)
-    # Simulation loop is covered in SIMULATION-STORY-001.
-    # For now, return the operations so the parse phase is verifiable.
-    return {"operations": _operations}
+    operations = command_client.parse(body.commands)
+
+    new_steps: list[dict] = []
+    for operation in operations:
+        moving = session.rovers[body.rover_index]
+        # Occupied positions of all rovers except the moving one (Chapter 5.2)
+        occupied = [
+            {"x": r.x, "y": r.y}
+            for index, r in enumerate(session.rovers)
+            if index != body.rover_index
+        ]
+        result = simulation_client.move(
+            {"x": moving.x, "y": moving.y, "heading": moving.heading},
+            operation,
+            session.plateau,
+            occupied,
+        )
+        updated = result["rover"]
+        session.rovers[body.rover_index] = Rover(
+            x=updated["x"], y=updated["y"], heading=updated["heading"]
+        )
+        step = {
+            "rover_index": body.rover_index,
+            "operation": operation,
+            "resulting_position": {"x": updated["x"], "y": updated["y"]},
+            "resulting_heading": updated["heading"],
+            "rejection": result.get("rejection"),
+        }
+        session.history.append(step)
+        new_steps.append(step)
+
+    repo.save(session)
+    return {
+        "operations": operations,
+        "rovers": [{"x": r.x, "y": r.y, "heading": r.heading} for r in session.rovers],
+        "steps": new_steps,
+    }

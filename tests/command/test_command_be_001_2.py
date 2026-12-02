@@ -8,9 +8,21 @@ from unittest.mock import MagicMock
 
 from fastapi.testclient import TestClient
 
-from src.mission.app import app, get_command_client, get_repository
+from src.mission.app import (
+    app,
+    get_command_client,
+    get_repository,
+    get_simulation_client,
+)
 from src.mission.domain import Rover, Session
 from src.mission.repository import InMemorySessionRepository
+
+
+class UnchangedSimulationClient:
+    """Stub Simulation Service: returns the rover unchanged, no rejection."""
+
+    def move(self, rover, operation, plateau, occupied_positions):
+        return {"rover": dict(rover), "rejection": None}
 
 
 def _active_session_repo(rovers=None, plateau=None):
@@ -55,6 +67,9 @@ def test_command_be_001_2_s1_given_active_session_when_post_commands_with_valid_
     command_client = _stub_command_client(operations)
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_command_client] = lambda: command_client
+    app.dependency_overrides[get_simulation_client] = (
+        lambda: UnchangedSimulationClient()
+    )
     client = TestClient(app)
 
     request_body = {"rover_index": 0, "commands": "LMLMLMLMM"}
