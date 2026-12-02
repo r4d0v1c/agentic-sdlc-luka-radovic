@@ -35,6 +35,10 @@ _HEADING_DELTAS = {
     "W": (-1, 0),
 }
 
+# Counter-clockwise rotation (TURN_LEFT) and clockwise rotation (TURN_RIGHT)
+_TURN_LEFT = {"N": "W", "W": "S", "S": "E", "E": "N"}
+_TURN_RIGHT = {"N": "E", "E": "S", "S": "W", "W": "N"}
+
 
 @dataclass(frozen=True)
 class MoveResult:
@@ -57,6 +61,11 @@ def apply_operation(
         dx, dy = _HEADING_DELTAS[rover.heading]
         return MoveResult(
             rover=Rover(x=rover.x + dx, y=rover.y + dy, heading=rover.heading),
+            rejection=None,
+        )
+    if operation == "TURN_LEFT":
+        return MoveResult(
+            rover=Rover(x=rover.x, y=rover.y, heading=_TURN_LEFT[rover.heading]),
             rejection=None,
         )
     raise ValueError(f"Unknown operation: {operation}")
