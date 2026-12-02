@@ -189,6 +189,10 @@ def session_not_found_handler(request, exc: SessionNotFoundError):
     )
 
 
+def rover_json(rover: Rover) -> dict:
+    return {"x": rover.x, "y": rover.y, "heading": rover.heading}
+
+
 @app.get("/api/v1/session/history")
 def get_history(
     repo: SessionRepository = Depends(get_repository),
@@ -196,9 +200,7 @@ def get_history(
     """Return the replay data of the active session (MISSION-BE-003.1)."""
     session = repo.load()
     return {
-        "initial_rovers": [
-            {"x": r.x, "y": r.y, "heading": r.heading} for r in session.initial_rovers
-        ],
+        "initial_rovers": [rover_json(r) for r in session.initial_rovers],
         "history": session.history,
     }
 
@@ -268,7 +270,7 @@ def submit_commands(
             if index != body.rover_index
         ]
         result = simulation_client.move(
-            {"x": moving.x, "y": moving.y, "heading": moving.heading},
+            rover_json(moving),
             operation,
             session.plateau,
             occupied,
@@ -296,6 +298,6 @@ def submit_commands(
     repo.save(session)
     return {
         "operations": operations,
-        "rovers": [{"x": r.x, "y": r.y, "heading": r.heading} for r in session.rovers],
+        "rovers": [rover_json(r) for r in session.rovers],
         "steps": new_steps,
     }
