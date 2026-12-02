@@ -4,6 +4,69 @@ import { describe, expect, it, vi } from "vitest";
 
 import { App } from "./App";
 
+const TWO_ROVER_SESSION = {
+  plateau: { width: 5, height: 5 },
+  rovers: [
+    { x: 1, y: 2, heading: "N" },
+    { x: 3, y: 3, heading: "E" },
+  ],
+  history: [],
+};
+
+describe("SIMULATION-FE-001.1", () => {
+  it("SIMULATION-FE-001.1-S1: given an active session when the player submits LMLMLMLMM for Rover 0 then the grid shows Rover 0 at 1 3 N and Rover 1 unchanged", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue(TWO_ROVER_SESSION);
+    const submitCommands = vi.fn().mockResolvedValue({
+      operations: ["TURN_LEFT", "MOVE_FORWARD"],
+      rovers: [
+        { x: 1, y: 3, heading: "N" },
+        { x: 3, y: 3, heading: "E" },
+      ],
+      steps: [
+        {
+          rover_index: 0,
+          operation: "TURN_LEFT",
+          resulting_position: { x: 1, y: 2 },
+          resulting_heading: "W",
+          rejection: null,
+        },
+      ],
+    });
+    render(<App client={{ createSession, submitCommands }} />);
+
+    // create the session
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN: submit LMLMLMLMM for Rover 0
+    await user.selectOptions(await screen.findByLabelText("Rover"), "0");
+    await user.type(screen.getByLabelText("Commands"), "LMLMLMLMM");
+    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+
+    // THEN: Grid View renders Rover 0 at (1,3) facing N
+    expect(
+      await within(
+        await screen.findByRole("gridcell", { name: "Cell (1,3)" }),
+      ).findByRole("img", { name: "Rover 0 facing N" }),
+    ).toBeInTheDocument();
+
+    // Rover 1 icon remains at (3,3) facing E
+    expect(
+      within(screen.getByRole("gridcell", { name: "Cell (3,3)" })).getByRole("img", {
+        name: "Rover 1 facing E",
+      }),
+    ).toBeInTheDocument();
+
+    // No error message is displayed
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
 describe("MISSION-FE-001.1", () => {
   it("MISSION-FE-001.1-S1: given the API confirms the session when the player submits the form then the grid view shows both rovers", async () => {
     // GIVEN

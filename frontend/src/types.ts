@@ -27,6 +27,16 @@ export interface CommandsRequest {
   commands: string;
 }
 
+export interface Step {
+  rover_index: number;
+  operation: string;
+  resulting_position: { x: number; y: number };
+  resulting_heading: Heading;
+  rejection: string | null;
+}
+
 export interface CommandsResponse {
   operations: string[];
+  rovers: Rover[];
+  steps: Step[];
 }
