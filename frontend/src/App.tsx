@@ -5,6 +5,7 @@ import { CommandForm } from "./components/CommandForm";
 import { GridView } from "./components/GridView";
 import { PlateauForm } from "./components/PlateauForm";
 import { ReplayControls } from "./components/ReplayControls";
+import { RoverStatus } from "./components/RoverStatus";
 import type { CommandsResponse, HistoryResponse, Rover, Session, Step } from "./types";
 
 interface AppProps {
@@ -99,6 +100,8 @@ export function App({ client }: AppProps) {
   }
 
 
+  const displayedRovers = session ? (replay ? roversAt(replay) : session.rovers) : [];
+
   return (
     <main>
       <PlateauForm client={client} onSessionCreated={handleSessionCreated} />
@@ -126,9 +129,10 @@ export function App({ client }: AppProps) {
           )}
           <GridView
             plateau={session.plateau}
-            rovers={replay ? roversAt(replay) : session.rovers}
+            rovers={displayedRovers}
             rejections={rejectionsOf(replay ? replay.history.slice(replay.cursor - 1, replay.cursor) : lastSteps)}
           />
+          <RoverStatus rovers={displayedRovers} />
         </>
       )}
     </main>

@@ -562,3 +562,55 @@ describe("MISSION-FE-004.1", () => {
     expect(screen.getByRole("img", { name: "Rover 0 facing N" })).toBeInTheDocument();
   });
 });
+
+describe("SIMULATION-FE-001.1 (state report)", () => {
+  it("SIMULATION-FE-001.1-S1: given the kata sample when both command strings are sent then the Rovers panel reports 1 3 N and 5 1 E", async () => {
+    // GIVEN: plateau 5 5 with Rover 0 at 1 2 N and Rover 1 at 3 3 E
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [
+        { x: 1, y: 2, heading: "N" },
+        { x: 3, y: 3, heading: "E" },
+      ],
+      history: [],
+    });
+    const submitCommands = vi
+      .fn()
+      .mockResolvedValueOnce({
+        operations: [],
+        rovers: [
+          { x: 1, y: 3, heading: "N" },
+          { x: 3, y: 3, heading: "E" },
+        ],
+        steps: [],
+      })
+      .mockResolvedValueOnce({
+        operations: [],
+        rovers: [
+          { x: 1, y: 3, heading: "N" },
+          { x: 5, y: 1, heading: "E" },
+        ],
+        steps: [],
+      });
+    render(<App client={makeClient({ createSession, submitCommands })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
+    await user.click(screen.getByRole("button", { name: "Create session" }));
+
+    // WHEN: LMLMLMLMM for Rover 0, then MMRMMRMRRM for Rover 1
+    await user.type(await screen.findByLabelText("Commands"), "LMLMLMLMM");
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
+    await user.selectOptions(screen.getByLabelText("Rover"), "1");
+    await user.clear(screen.getByLabelText("Commands"));
+    await user.type(screen.getByLabelText("Commands"), "MMRMMRMRRM");
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
+
+    // THEN
+    const report = await screen.findByRole("region", { name: "Rovers" });
+    expect(await within(report).findByText("5 1 E")).toBeInTheDocument();
+    expect(within(report).getByText("1 3 N")).toBeInTheDocument();
+  });
+});
