@@ -68,4 +68,9 @@ def apply_operation(
             rover=Rover(x=rover.x, y=rover.y, heading=_TURN_LEFT[rover.heading]),
             rejection=None,
         )
+    if operation == "TURN_RIGHT":
+        return MoveResult(
+            rover=Rover(x=rover.x, y=rover.y, heading=_TURN_RIGHT[rover.heading]),
+            rejection=None,
+        )
     raise ValueError(f"Unknown operation: {operation}")

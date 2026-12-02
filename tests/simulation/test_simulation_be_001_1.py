@@ -50,3 +50,24 @@ def test_simulation_be_001_1_s2_given_rover_2_2_n_when_turn_left_then_rover_2_2_
         "rover": {"x": 2, "y": 2, "heading": "W"},
         "rejection": None,
     }
+
+
+def test_simulation_be_001_1_s3_given_rover_2_2_n_when_turn_right_then_rover_2_2_e():
+    """SIMULATION-BE-001.1-S3: TURN_RIGHT from N rotates rover to face E, position unchanged."""
+    # GIVEN
+    request_body = {
+        "rover": {"x": 2, "y": 2, "heading": "N"},
+        "operation": "TURN_RIGHT",
+        "plateau": {"width": 5, "height": 5},
+        "occupied_positions": [],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/simulation/move", json=request_body)
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json() == {
+        "rover": {"x": 2, "y": 2, "heading": "E"},
+        "rejection": None,
+    }
