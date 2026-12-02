@@ -88,3 +88,16 @@ def test_mission_story_003_s3_given_a_rejected_move_when_history_fetched_then_th
     [step] = response.json()["history"]
     assert step["rejection"] == "OUT_OF_BOUNDS"
     assert position(step) == {"x": 0, "y": 0, "heading": "S"}
+
+
+def test_mission_story_003_s4_given_no_session_when_history_fetched_then_404_session_not_found():
+    """MISSION-STORY-003-S4: fetching the history without a session returns 404."""
+    # GIVEN: the session is reset, so none exists
+    httpx.delete(f"{GATEWAY_URL}/api/v1/session")
+
+    # WHEN
+    response = fetch_history()
+
+    # THEN
+    assert response.status_code == 404
+    assert response.json() == {"error": "SESSION_NOT_FOUND"}

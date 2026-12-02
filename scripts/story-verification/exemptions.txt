@@ -3,4 +3,3 @@
 MISSION-INFRA-001.5-S3 | e2e job in .github/workflows/ci.yml runs tests/contract against the runtime container on every push
 # Order exemptions: ORDER:<STORY-ID> | why the INFRA, BE, FE, E2E order cannot hold in history.
 ORDER:MISSION-STORY-001 | built in Module 5 before the order rule (BE-001.1 first, then INFRA after the review); its INFRA was re-implemented test-first for ADR-011 in Module 6
-MISSION-STORY-003-S4 | needs a container without a session, but every end-to-end run shares one container whose earlier tests create sessions; covered by MISSION-BE-003.1-S4 and MISSION-FE-003.2-S2, and end to end by MISSION-STORY-004-S3 (404 after a reset)
