@@ -90,3 +90,17 @@ def test_command_story_002_s3_given_rover_2_2_n_when_player_submits_lm2m_then_42
     }
     assert history() == []
     assert submit("").json()["rovers"] == [{"x": 2, "y": 2, "heading": "N"}]
+
+
+def test_command_story_002_s4_given_lx_was_rejected_when_player_submits_lm_then_200_and_rover_at_1_2_w():
+    """COMMAND-STORY-002-S4: Valid command string is accepted after a rejected one."""
+    # GIVEN
+    start_session(2, 2, "N")
+    assert submit("LX").status_code == 422
+
+    # WHEN
+    response = submit("LM")
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json()["rovers"] == [{"x": 1, "y": 2, "heading": "W"}]
