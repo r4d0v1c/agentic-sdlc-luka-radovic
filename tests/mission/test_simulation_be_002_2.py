@@ -13,17 +13,17 @@ from src.mission.app import (
     get_simulation_client,
 )
 from src.mission.domain import Rover
-from tests.mission.test_simulation_be_001_2 import (
+from tests.mission.doubles import (
     RecordingSimulationClient,
     StubCommandClient,
-    _active_session_repo,
+    active_session_repo,
 )
 
 
 def test_simulation_be_002_2_s1_given_rover_0_0_s_when_m_submitted_then_step_out_of_bounds_and_rover_unchanged():
     """SIMULATION-BE-002.2-S1: a rejected move is recorded and the rover state stays unchanged."""
     # GIVEN: plateau 5 5 with Rover 0 at 0 0 S
-    repo = _active_session_repo(rovers=[Rover(x=0, y=0, heading="S")])
+    repo = active_session_repo(rovers=[Rover(x=0, y=0, heading="S")])
     simulation_client = RecordingSimulationClient()
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_command_client] = lambda: StubCommandClient(
@@ -62,7 +62,7 @@ def test_simulation_be_002_2_s1_given_rover_0_0_s_when_m_submitted_then_step_out
 def test_simulation_be_002_2_s2_given_rover_0_0_s_when_mr_submitted_then_rejected_step_then_turn_to_w():
     """SIMULATION-BE-002.2-S2: a rejected step followed by a valid step, both recorded in order."""
     # GIVEN: plateau 5 5 with Rover 0 at 0 0 S
-    repo = _active_session_repo(rovers=[Rover(x=0, y=0, heading="S")])
+    repo = active_session_repo(rovers=[Rover(x=0, y=0, heading="S")])
     simulation_client = RecordingSimulationClient()
     app.dependency_overrides[get_repository] = lambda: repo
     app.dependency_overrides[get_command_client] = lambda: StubCommandClient(

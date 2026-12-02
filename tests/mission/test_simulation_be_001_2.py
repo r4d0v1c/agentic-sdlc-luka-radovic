@@ -14,9 +14,11 @@ from src.mission.app import (
     get_repository,
     get_simulation_client,
 )
-from src.mission.domain import Rover, Session
-from src.mission.repository import InMemorySessionRepository
-from src.simulation import domain as sim_domain
+from tests.mission.doubles import (
+    RecordingSimulationClient,
+    StubCommandClient,
+    active_session_repo,
+)
 
 KATA_OPERATIONS = [
     "TURN_LEFT",
@@ -31,71 +33,6 @@ KATA_OPERATIONS = [
 ]
 
 
-class StubCommandClient:
-    """Returns the operation list of LMLMLMLMM."""
-
-    def __init__(self, operations):
-        self.operations = operations
-        self.parse_calls = []
-
-    def parse(self, commands):
-        self.parse_calls.append(commands)
-        return self.operations
-
-
-class RecordingSimulationClient:
-    """Stub that applies the real domain rules and records every call."""
-
-    def __init__(self):
-        self.calls = []
-
-    def move(self, rover, operation, plateau, occupied_positions):
-        self.calls.append(
-            {
-                "rover": dict(rover),
-                "operation": operation,
-                "plateau": dict(plateau),
-                "occupied_positions": list(occupied_positions),
-            }
-        )
-        result = sim_domain.apply_operation(
-            rover=sim_domain.Rover(
-                x=rover["x"], y=rover["y"], heading=rover["heading"]
-            ),
-            operation=operation,
-            plateau=sim_domain.Plateau(
-                width=plateau["width"], height=plateau["height"]
-            ),
-            occupied_positions=frozenset(
-                sim_domain.Position(x=p["x"], y=p["y"]) for p in occupied_positions
-            ),
-        )
-        return {
-            "rover": {
-                "x": result.rover.x,
-                "y": result.rover.y,
-                "heading": result.rover.heading,
-            },
-            "rejection": result.rejection,
-        }
-
-
-def _active_session_repo(rovers=None, plateau=None):
-    repo = InMemorySessionRepository()
-    if rovers is None:
-        rovers = [Rover(x=1, y=2, heading="N"), Rover(x=3, y=3, heading="E")]
-    if plateau is None:
-        plateau = {"width": 5, "height": 5}
-    session = Session(
-        plateau=plateau,
-        initial_rovers=list(rovers),
-        rovers=list(rovers),
-        history=[],
-    )
-    repo.save(session)
-    return repo
-
-
 def _post_commands(client, rover_index=0, commands="LMLMLMLMM"):
     return client.post(
         "/api/v1/session/commands",
@@ -106,7 +43,7 @@ def _post_commands(client, rover_index=0, commands="LMLMLMLMM"):
 def test_simulation_be_001_2_s1_given_active_session_when_simulation_loop_runs_then_9_calls_9_steps_and_final_state_1_3_n():
     """SIMULATION-BE-001.2-S1: Simulation loop for the kata example produces the correct final state and 9 steps."""
     # GIVEN
-    repo = _active_session_repo()
+    repo = active_session_repo()
     command_client = StubCommandClient(KATA_OPERATIONS)
     simulation_client = RecordingSimulationClient()
     app.dependency_overrides[get_repository] = lambda: repo
@@ -164,7 +101,7 @@ def test_simulation_be_001_2_s1_given_active_session_when_simulation_loop_runs_t
 def test_simulation_be_001_2_s2_given_two_rovers_when_move_called_then_occupied_positions_exclude_moving_rover():
     """SIMULATION-BE-001.2-S2: occupied_positions contains Rover 1 (3 3) but not Rover 0 (1 2)."""
     # GIVEN
-    repo = _active_session_repo()
+    repo = active_session_repo()
     command_client = StubCommandClient(["MOVE_FORWARD"])
     simulation_client = RecordingSimulationClient()
     app.dependency_overrides[get_repository] = lambda: repo
@@ -190,7 +127,7 @@ def test_simulation_be_001_2_s2_given_two_rovers_when_move_called_then_occupied_
 def test_simulation_be_001_2_s3_given_completed_kata_loop_when_history_inspected_then_every_step_carries_full_resulting_state():
     """SIMULATION-BE-001.2-S3: Every Step record contains the full resulting state."""
     # GIVEN
-    repo = _active_session_repo()
+    repo = active_session_repo()
     command_client = StubCommandClient(KATA_OPERATIONS)
     simulation_client = RecordingSimulationClient()
     app.dependency_overrides[get_repository] = lambda: repo
