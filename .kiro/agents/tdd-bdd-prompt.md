@@ -15,7 +15,12 @@ When the task starts with `LOOP MODE`, no human is watching:
 - Before finishing, run the orchestrator's sensor yourself: `scripts/story-verification/verify-story.sh <STORY-ID>`. It checks the tests and commits per Scenario ID, the backend, frontend and end-to-end suites on fresh images, and a clean working tree
 - If the task contains sensor feedback from a previous attempt, fix exactly those failing criteria first
 - If a scenario is ambiguous, contradicts the architecture, or cannot become GREEN without changing `pyproject.toml`, linter or hook configuration, the CI workflow or the user stories, do not guess: stop and print `BLOCKED: <Scenario ID> <reason>`
-- Never edit `orchestrator-log/` (the orchestrator's activity log) or `scripts/story-verification/exemptions.txt`
+- Never edit `orchestrator-log/` (the orchestrator's local log) or `scripts/story-verification/exemptions.txt`
+- One test per cycle, even in loop mode: write the test of the next scenario only, see it RED, make it GREEN, refactor, commit, then move on. Never write the tests of several scenarios before implementing
+- When a new test passes at once because the behaviour already exists, prove that it can fail: temporarily break the code or configuration it checks, run it and show the RED, restore the change (`git diff` of that file must be empty), and say so in your output
+- Stage files by path, only the test and code of the current scenario. Never use `git add -A`, `git add .` or `git commit -a`, and never stage anything under `orchestrator-log/`
+- Never make a commit only to mention Scenario IDs. A commit names a scenario only when it adds or changes that scenario's test and the code that makes it GREEN; the sensor ignores commits that do not touch the scenario's test file
+- A frontend component is not done until the app renders it: wire every new component into `App` (or a component that `App` renders) and cover that path with an App-level test that uses it through the UI. The sensor fails a story while any component exists only in its own test
 - Finish with the line `DONE <STORY-ID>` followed by the list of your commits
 
 ## Strict TDD Cycle
