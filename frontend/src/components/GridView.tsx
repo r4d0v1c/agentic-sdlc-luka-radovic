@@ -3,11 +3,14 @@ import type { Heading, Plateau, Rover } from "../types";
 interface GridViewProps {
   plateau: Plateau;
   rovers: Rover[];
+  rejections?: Record<number, string>;
 }
+
+const REJECTION_LABELS: Record<string, string> = { OUT_OF_BOUNDS: "Out of bounds" };
 
 const ROTATION: Record<Heading, number> = { N: 0, E: 90, S: 180, W: 270 };
 
-export function GridView({ plateau, rovers }: GridViewProps) {
+export function GridView({ plateau, rovers, rejections = {} }: GridViewProps) {
   const rows = Array.from({ length: plateau.height + 1 }, (_, i) => plateau.height - i);
   const columns = Array.from({ length: plateau.width + 1 }, (_, x) => x);
 
@@ -44,6 +47,11 @@ export function GridView({ plateau, rovers }: GridViewProps) {
                   style={{ transform: `rotate(${ROTATION[rover.heading]}deg)` }}
                 >
                   ▲
+                </span>
+              )}
+              {rover && rejections[roverIndex] && (
+                <span role="status">
+                  {REJECTION_LABELS[rejections[roverIndex]] ?? rejections[roverIndex]}
                 </span>
               )}
             </div>

@@ -253,3 +253,42 @@ describe("COMMAND-FE-002.1", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("SIMULATION-FE-002.1", () => {
+  it("SIMULATION-FE-002.1-S1: given Rover 0 at 0 0 S when the API answers M with an OUT_OF_BOUNDS step then the grid keeps the rover at (0,0) facing S and marks it out of bounds", async () => {
+    // GIVEN: plateau 5 5 with Rover 0 at 0 0 S
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 0, y: 0, heading: "S" }],
+      history: [],
+    });
+    const submitCommands = vi.fn().mockResolvedValue({
+      operations: ["MOVE_FORWARD"],
+      rovers: [{ x: 0, y: 0, heading: "S" }],
+      steps: [
+        {
+          rover_index: 0,
+          operation: "MOVE_FORWARD",
+          resulting_position: { x: 0, y: 0 },
+          resulting_heading: "S",
+          rejection: "OUT_OF_BOUNDS",
+        },
+      ],
+    });
+    render(<App client={{ createSession, submitCommands }} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "0 0 S");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN: the player sends M to Rover 0
+    await user.type(await screen.findByLabelText("Commands"), "M");
+    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+
+    // THEN: the rover is unchanged and its cell carries the out-of-bounds indicator
+    const cell = await screen.findByRole("gridcell", { name: "Cell (0,0)" });
+    expect(within(cell).getByRole("img", { name: "Rover 0 facing S" })).toBeInTheDocument();
+    expect(await within(cell).findByRole("status")).toHaveTextContent("Out of bounds");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});

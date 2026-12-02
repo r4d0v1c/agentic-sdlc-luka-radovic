@@ -4,7 +4,7 @@ import type { CommandsApi, SessionApi } from "./api/apiClient";
 import { CommandForm } from "./components/CommandForm";
 import { GridView } from "./components/GridView";
 import { PlateauForm } from "./components/PlateauForm";
-import type { CommandsResponse, Session } from "./types";
+import type { CommandsResponse, Session, Step } from "./types";
 
 interface AppProps {
   client: SessionApi & CommandsApi;
@@ -12,6 +12,7 @@ interface AppProps {
 
 export function App({ client }: AppProps) {
   const [session, setSession] = useState<Session | null>(null);
+  const [lastSteps, setLastSteps] = useState<Step[]>([]);
 
   function handleCommandsSubmitted(
     _roverIndex: number,
@@ -28,11 +29,23 @@ export function App({ client }: AppProps) {
           }
         : current,
     );
+    setLastSteps(result.steps ?? []);
   }
+
+  function handleSessionCreated(created: Session): void {
+    setSession(created);
+    setLastSteps([]);
+  }
+
+  const rejections = Object.fromEntries(
+    lastSteps
+      .filter((step) => step.rejection)
+      .map((step) => [step.rover_index, step.rejection as string]),
+  );
 
   return (
     <main>
-      <PlateauForm client={client} onSessionCreated={setSession} />
+      <PlateauForm client={client} onSessionCreated={handleSessionCreated} />
       {session && (
         <>
           <CommandForm
@@ -40,7 +53,7 @@ export function App({ client }: AppProps) {
             client={client}
             onCommandsSubmitted={handleCommandsSubmitted}
           />
-          <GridView plateau={session.plateau} rovers={session.rovers} />
+          <GridView plateau={session.plateau} rovers={session.rovers} rejections={rejections} />
         </>
       )}
     </main>
