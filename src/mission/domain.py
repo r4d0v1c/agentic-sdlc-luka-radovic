@@ -25,6 +25,15 @@ class SessionNotFoundError(Exception):
     """Raised when no active session exists in the repository."""
 
 
+class CommandRejectedError(Exception):
+    """Raised when the Command Service rejects a command string (HTTP 422)."""
+
+    def __init__(self, error: str, detail: str) -> None:
+        self.error = error
+        self.detail = detail
+        super().__init__(detail)
+
+
 @dataclass(frozen=True)
 class Rover:
     x: int

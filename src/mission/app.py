@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from src.mission.domain import (
+    CommandRejectedError,
     OverlappingRoversError,
     Rover,
     RoverOutOfBoundsError,
@@ -80,14 +81,18 @@ class CommandClient(ABC):
 class HttpCommandClient(CommandClient):
     """Adapter: calls POST /api/v1/commands/parse on the Command Service."""
 
-    def __init__(self, base_url: str) -> None:
+    def __init__(self, base_url: str, http_client: httpx.Client | None = None) -> None:
         self._base_url = base_url
+        self._http = http_client or httpx
 
     def parse(self, commands: str) -> list[str]:
-        response = httpx.post(
+        response = self._http.post(
             f"{self._base_url}/api/v1/commands/parse",
             json={"commands": commands},
         )
+        if response.status_code == 422:
+            body = response.json()
+            raise CommandRejectedError(body["error"], body["detail"])
         response.raise_for_status()
         return response.json()["operations"]
 
@@ -165,6 +170,14 @@ def rover_out_of_bounds_handler(request, exc: RoverOutOfBoundsError):
             "error": "ROVER_OUT_OF_BOUNDS",
             "detail": str(exc),
         },
+    )
+
+
+@app.exception_handler(CommandRejectedError)
+def command_rejected_handler(request, exc: CommandRejectedError):
+    return JSONResponse(
+        status_code=422,
+        content={"error": exc.error, "detail": exc.detail},
     )
 
 
