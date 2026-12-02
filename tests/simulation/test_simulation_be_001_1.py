@@ -71,3 +71,28 @@ def test_simulation_be_001_1_s3_given_rover_2_2_n_when_turn_right_then_rover_2_2
         "rover": {"x": 2, "y": 2, "heading": "E"},
         "rejection": None,
     }
+
+
+def test_simulation_be_001_1_s4_given_rover_0_0_n_when_turn_left_four_times_then_heading_n_again():
+    """SIMULATION-BE-001.1-S4: Four TURN_LEFT calls return the rover to its original heading."""
+    # GIVEN
+    request_body = {
+        "rover": {"x": 0, "y": 0, "heading": "N"},
+        "operation": "TURN_LEFT",
+        "plateau": {"width": 5, "height": 5},
+        "occupied_positions": [],
+    }
+    expected_headings = ["W", "S", "E", "N"]
+
+    # WHEN: four calls, each using the heading returned by the previous call
+    for expected in expected_headings:
+        response = client.post("/api/v1/simulation/move", json=request_body)
+
+        # THEN
+        assert response.status_code == 200
+        body = response.json()
+        assert body["rover"]["heading"] == expected
+        assert body["rover"]["x"] == 0
+        assert body["rover"]["y"] == 0
+        assert body["rejection"] is None
+        request_body["rover"]["heading"] = expected
