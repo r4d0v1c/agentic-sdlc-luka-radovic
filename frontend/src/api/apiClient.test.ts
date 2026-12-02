@@ -126,3 +126,19 @@ describe("MISSION-FE-001.1 API Client (Chapter 5.2, 8.3)", () => {
     });
   });
 });
+
+describe("MISSION-FE-003.2 API Client (Chapter 6.5)", () => {
+  it("MISSION-FE-003.2-S1: given a 200 response when fetchHistory is called then it GETs /api/v1/session/history and returns the replay data", async () => {
+    // GIVEN
+    const replayData = { initial_rovers: [{ x: 1, y: 2, heading: "N" }], history: [] };
+    const fetchFn = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => replayData });
+    const client = createHttpClient(fetchFn, "http://localhost:8080");
+
+    // WHEN
+    const result = await client.fetchHistory();
+
+    // THEN
+    expect(fetchFn).toHaveBeenCalledWith("http://localhost:8080/api/v1/session/history");
+    expect(result).toEqual(replayData);
+  });
+});

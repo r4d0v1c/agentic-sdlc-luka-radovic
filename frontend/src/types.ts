@@ -40,3 +40,8 @@ export interface CommandsResponse {
   rovers: Rover[];
   steps: Step[];
 }
+
+export interface HistoryResponse {
+  initial_rovers: Rover[];
+  history: Step[];
+}

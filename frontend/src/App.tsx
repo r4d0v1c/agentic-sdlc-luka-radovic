@@ -1,18 +1,34 @@
 import { useState } from "react";
 
-import type { CommandsApi, SessionApi } from "./api/apiClient";
+import type { CommandsApi, HistoryApi, SessionApi } from "./api/apiClient";
 import { CommandForm } from "./components/CommandForm";
 import { GridView } from "./components/GridView";
 import { PlateauForm } from "./components/PlateauForm";
-import type { CommandsResponse, Session, Step } from "./types";
+import type { CommandsResponse, HistoryResponse, Rover, Session, Step } from "./types";
 
 interface AppProps {
-  client: SessionApi & CommandsApi;
+  client: SessionApi & CommandsApi & HistoryApi;
+}
+
+interface Replay extends HistoryResponse {
+  cursor: number;
+}
+
+function roversAt(replay: Replay): Rover[] {
+  const rovers = [...replay.initial_rovers];
+  for (const step of replay.history.slice(0, replay.cursor)) {
+    rovers[step.rover_index] = {
+      ...step.resulting_position,
+      heading: step.resulting_heading,
+    };
+  }
+  return rovers;
 }
 
 export function App({ client }: AppProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [lastSteps, setLastSteps] = useState<Step[]>([]);
+  const [replay, setReplay] = useState<Replay | null>(null);
 
   function handleCommandsSubmitted(
     _roverIndex: number,
@@ -30,11 +46,19 @@ export function App({ client }: AppProps) {
         : current,
     );
     setLastSteps(result.steps ?? []);
+    setReplay(null);
   }
 
   function handleSessionCreated(created: Session): void {
     setSession(created);
     setLastSteps([]);
+    setReplay(null);
+  }
+
+  async function handleReplay(): Promise<void> {
+    // The history is fetched once; stepping never calls the backend (Chapter 6.5)
+    const fetched = await client.fetchHistory();
+    setReplay({ ...fetched, cursor: 0 });
   }
 
   const rejections = Object.fromEntries(
@@ -53,7 +77,14 @@ export function App({ client }: AppProps) {
             client={client}
             onCommandsSubmitted={handleCommandsSubmitted}
           />
-          <GridView plateau={session.plateau} rovers={session.rovers} rejections={rejections} />
+          <button type="button" onClick={handleReplay}>
+            Replay
+          </button>
+          <GridView
+            plateau={session.plateau}
+            rovers={replay ? roversAt(replay) : session.rovers}
+            rejections={replay ? {} : rejections}
+          />
         </>
       )}
     </main>

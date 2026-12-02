@@ -8,7 +8,12 @@ import { App } from "./App";
 type Client = Parameters<typeof App>[0]["client"];
 
 function makeClient(overrides: Partial<Client> = {}): Client {
-  return { createSession: vi.fn(), submitCommands: vi.fn(), ...overrides };
+  return {
+    createSession: vi.fn(),
+    submitCommands: vi.fn(),
+    fetchHistory: vi.fn(),
+    ...overrides,
+  };
 }
 
 const TWO_ROVER_SESSION = {
@@ -344,5 +349,43 @@ describe("SIMULATION-FE-003.1", () => {
     expect(within(other).getByRole("img", { name: "Rover 1 facing N" })).toBeInTheDocument();
     expect(within(other).queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("MISSION-FE-003.2", () => {
+  it("MISSION-FE-003.2-S1: given rovers that already moved when the player clicks Replay then the history is fetched and the grid shows the initial positions", async () => {
+    // GIVEN: a session whose Rover 0 moved from 1 2 N to 1 3 N
+    const user = userEvent.setup();
+    const initial = [
+      { x: 1, y: 2, heading: "N" },
+      { x: 3, y: 3, heading: "E" },
+    ];
+    const moved = [{ x: 1, y: 3, heading: "N" }, initial[1]];
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: initial,
+      history: [],
+    });
+    const submitCommands = vi.fn().mockResolvedValue({ operations: [], rovers: moved, steps: [] });
+    const fetchHistory = vi.fn().mockResolvedValue({ initial_rovers: initial, history: [] });
+    render(<App client={makeClient({ createSession, submitCommands, fetchHistory })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.type(await screen.findByLabelText("Commands"), "M");
+    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+    await screen.findByRole("img", { name: "Rover 0 facing N" });
+
+    // WHEN
+    await user.click(screen.getByRole("button", { name: "Replay" }));
+
+    // THEN
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    const start = await screen.findByRole("gridcell", { name: "Cell (1,2)" });
+    expect(await within(start).findByRole("img", { name: "Rover 0 facing N" })).toBeInTheDocument();
+    const other = screen.getByRole("gridcell", { name: "Cell (3,3)" });
+    expect(within(other).getByRole("img", { name: "Rover 1 facing E" })).toBeInTheDocument();
   });
 });

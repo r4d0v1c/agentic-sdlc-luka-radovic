@@ -1,4 +1,10 @@
-import type { CommandsRequest, CommandsResponse, Session, SessionRequest } from "../types";
+import type {
+  CommandsRequest,
+  CommandsResponse,
+  HistoryResponse,
+  Session,
+  SessionRequest,
+} from "../types";
 
 export interface SessionApi {
   createSession(request: SessionRequest): Promise<Session>;
@@ -6,6 +12,10 @@ export interface SessionApi {
 
 export interface CommandsApi {
   submitCommands(request: CommandsRequest): Promise<CommandsResponse>;
+}
+
+export interface HistoryApi {
+  fetchHistory(): Promise<HistoryResponse>;
 }
 
 export class ApiError extends Error {
@@ -41,7 +51,10 @@ async function call<T>(fetchFn: typeof fetch, url: string, init?: RequestInit): 
   return body;
 }
 
-export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionApi & CommandsApi {
+export function createHttpClient(
+  fetchFn: typeof fetch,
+  baseUrl = "",
+): SessionApi & CommandsApi & HistoryApi {
   const post = <T>(path: string, payload: unknown) =>
     call<T>(fetchFn, `${baseUrl}${path}`, {
       method: "POST",
@@ -52,5 +65,6 @@ export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionAp
   return {
     createSession: (request) => post("/api/v1/session", request),
     submitCommands: (request) => post("/api/v1/session/commands", request),
+    fetchHistory: () => call(fetchFn, `${baseUrl}/api/v1/session/history`),
   };
 }
