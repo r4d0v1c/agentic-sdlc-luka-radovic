@@ -1,5 +1,13 @@
 """Test doubles shared by the Mission Service tests of the simulation loop."""
 
+from fastapi.testclient import TestClient
+
+from src.mission.app import (
+    app,
+    get_command_client,
+    get_repository,
+    get_simulation_client,
+)
 from src.mission.domain import Rover, Session
 from src.mission.repository import InMemorySessionRepository
 from src.simulation import domain as sim_domain
@@ -78,3 +86,22 @@ def active_session_repo(rovers=None, plateau=None):
     )
     repo.save(session)
     return repo
+
+
+def submit_commands(repo, operations, commands, rover_index=0):
+    """POST the commands with stubbed parsing and the real simulation rules.
+
+    Returns the response and the recording Simulation Service double.
+    """
+    simulation_client = RecordingSimulationClient()
+    app.dependency_overrides[get_repository] = lambda: repo
+    app.dependency_overrides[get_command_client] = lambda: StubCommandClient(operations)
+    app.dependency_overrides[get_simulation_client] = lambda: simulation_client
+    try:
+        response = TestClient(app).post(
+            "/api/v1/session/commands",
+            json={"rover_index": rover_index, "commands": commands},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    return response, simulation_client
