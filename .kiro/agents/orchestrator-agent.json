@@ -1,0 +1,35 @@
+{
+  "name": "orchestrator-agent",
+  "description": "Software factory orchestrator - takes the remaining user stories one at a time in Pareto and dependency order, hands each to the tdd-bdd-agent, checks it with the verify-story sensor, has the git-agent push it, and logs every step",
+  "prompt": "file://./orchestrator-prompt.md",
+  "tools": [
+    "read",
+    "shell",
+    "write"
+  ],
+  "allowedTools": [
+    "read"
+  ],
+  "resources": [
+    "file://docs/user-stories/README.md",
+    "file://orchestrator-log/activity-log.md",
+    "file://scripts/story-verification/exemptions.txt"
+  ],
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "effect": "allow"
+      },
+      {
+        "capability": "skill",
+        "effect": "allow"
+      }
+    ]
+  },
+  "kiroUpgrade": {
+    "revision": 3,
+    "fingerprint": "sha256:2aa7752b2e965d0496b00ccb1a93aaea34b6d170e16786c52ea290a377f9a4ba",
+    "source": "sha256:c30671a1b3a3400f5ceb2bb72ec54bf91a4ea3ef9f466904ccd701c68ca8580f"
+  }
+}
