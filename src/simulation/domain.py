@@ -59,10 +59,10 @@ def apply_operation(
     """
     if operation == "MOVE_FORWARD":
         dx, dy = _HEADING_DELTAS[rover.heading]
-        return MoveResult(
-            rover=Rover(x=rover.x + dx, y=rover.y + dy, heading=rover.heading),
-            rejection=None,
-        )
+        target = Rover(x=rover.x + dx, y=rover.y + dy, heading=rover.heading)
+        if not (0 <= target.x <= plateau.width and 0 <= target.y <= plateau.height):
+            return MoveResult(rover=rover, rejection="OUT_OF_BOUNDS")
+        return MoveResult(rover=target, rejection=None)
     if operation == "TURN_LEFT":
         return MoveResult(
             rover=Rover(x=rover.x, y=rover.y, heading=_TURN_LEFT[rover.heading]),
