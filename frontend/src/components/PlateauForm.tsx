@@ -2,6 +2,7 @@ import { type FormEvent, useState } from "react";
 
 import type { SessionApi } from "../api/apiClient";
 import type { Heading, Plateau, Rover, Session } from "../types";
+import { roverColor } from "./roverColor";
 
 interface PlateauFormProps {
   client: SessionApi;
@@ -47,8 +48,9 @@ export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
         onChange={(e) => setPlateauText(e.target.value)}
       />
       {roverTexts.map((text, index) => (
-        <div key={index}>
+        <div key={index} className="rover-field">
           <label htmlFor={`rover-${index}`}>{`Rover ${index}`}</label>
+          <span className="dot" style={{ background: roverColor(index) }} />
           <input
             id={`rover-${index}`}
             value={text}
@@ -58,10 +60,12 @@ export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
           />
         </div>
       ))}
-      <button type="button" onClick={() => setRoverTexts([...roverTexts, ""])}>
-        Add rover
-      </button>
-      <button type="submit">Create session</button>
+      <div className="actions">
+        <button type="button" onClick={() => setRoverTexts([...roverTexts, ""])}>
+          Add rover
+        </button>
+        <button type="submit">Create session</button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </form>
   );

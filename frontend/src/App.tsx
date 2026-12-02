@@ -24,6 +24,10 @@ function rejectionsOf(steps: Step[]): Record<number, string> {
   );
 }
 
+function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -102,39 +106,115 @@ export function App({ client }: AppProps) {
 
   const displayedRovers = session ? (replay ? roversAt(replay) : session.rovers) : [];
 
+  const rejections = rejectionsOf(
+    replay ? replay.history.slice(replay.cursor - 1, replay.cursor) : lastSteps,
+  );
+
   return (
-    <main>
-      <PlateauForm client={client} onSessionCreated={handleSessionCreated} />
-      {session && (
-        <>
-          <CommandForm
-            roverCount={session.rovers.length}
-            client={client}
-            onCommandsSubmitted={handleCommandsSubmitted}
-          />
-          <button type="button" onClick={handleReplay}>
-            Replay
-          </button>
-          <button type="button" onClick={handleReset}>
-            Reset session
-          </button>
-          {actionError && <p role="alert">{actionError}</p>}
-          {replay && (
-            <ReplayControls
-              cursor={replay.cursor}
-              total={replay.history.length}
-              onPrevious={() => moveCursor(-1)}
-              onNext={() => moveCursor(1)}
-            />
+    <>
+      <header className="topbar">
+        <div className="brand">
+          <div className="planet" />
+          <div>
+            <h1>Mars Rover Mission Control</h1>
+            <p>Deploy rovers, send L / R / M commands, replay every step</p>
+          </div>
+        </div>
+        {session && (
+          <div className="pills">
+            <span className="pill live">Session active</span>
+            <span className="pill">
+              Plateau {session.plateau.width} {session.plateau.height} ·{" "}
+              {(session.plateau.width + 1) * (session.plateau.height + 1)} cells
+            </span>
+            <span className="pill">
+              {plural(session.rovers.length, "rover")} · {plural(session.history.length, "step")}
+            </span>
+          </div>
+        )}
+      </header>
+
+      <main className="layout">
+        <section>
+          <div className="panel">
+            <h2>1 · Setup</h2>
+            <PlateauForm client={client} onSessionCreated={handleSessionCreated} />
+            {session && (
+              <button type="button" className="danger" onClick={handleReset}>
+                Reset session
+              </button>
+            )}
+          </div>
+          <div className="panel">
+            <h2>2 · Commands</h2>
+            {session ? (
+              <CommandForm
+                roverCount={session.rovers.length}
+                client={client}
+                onCommandsSubmitted={handleCommandsSubmitted}
+              />
+            ) : (
+              <p className="hint">Create a session to send commands to the rovers.</p>
+            )}
+          </div>
+        </section>
+
+        <section className="stage">
+          <div className="stage-head">
+            <h2>Plateau</h2>
+            {session && (
+              <span>
+                x 0 to {session.plateau.width} · y 0 to {session.plateau.height} · lower-left
+                is (0,0)
+              </span>
+            )}
+          </div>
+          {session ? (
+            <>
+              <GridView plateau={session.plateau} rovers={displayedRovers} rejections={rejections} />
+              <div className="legend">
+                <span>
+                  <i style={{ background: "var(--warn)" }} />
+                  Out of bounds
+                </span>
+                <span>
+                  <i style={{ background: "var(--bad)" }} />
+                  Collision
+                </span>
+              </div>
+            </>
+          ) : (
+            <p className="empty">
+              No session yet.
+              <br />
+              Enter the plateau and the rovers on the left, then create the session.
+            </p>
           )}
-          <GridView
-            plateau={session.plateau}
-            rovers={displayedRovers}
-            rejections={rejectionsOf(replay ? replay.history.slice(replay.cursor - 1, replay.cursor) : lastSteps)}
-          />
-          <RoverStatus rovers={displayedRovers} />
-        </>
-      )}
-    </main>
+        </section>
+
+        <section>
+          {session && (
+            <>
+              <RoverStatus rovers={displayedRovers} />
+              <div className="panel">
+                <h2>3 · Replay</h2>
+                <button type="button" className="primary" onClick={handleReplay}>
+                  Replay
+                </button>
+                {replay && (
+                  <ReplayControls
+                    cursor={replay.cursor}
+                    total={replay.history.length}
+                    onPrevious={() => moveCursor(-1)}
+                    onNext={() => moveCursor(1)}
+                  />
+                )}
+                {actionError && <p role="alert">{actionError}</p>}
+              </div>
+            </>
+          )}
+        </section>
+      </main>
+    </>
   );
 }

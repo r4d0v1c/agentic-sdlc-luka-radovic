@@ -7,7 +7,7 @@ interface ReplayControlsProps {
 
 export function ReplayControls({ cursor, total, onPrevious, onNext }: ReplayControlsProps) {
   return (
-    <div role="group" aria-label="Replay controls">
+    <div role="group" aria-label="Replay controls" className="replay">
       <button type="button" onClick={onPrevious} disabled={cursor === 0}>
         Previous Step
       </button>

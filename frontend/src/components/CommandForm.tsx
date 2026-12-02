@@ -38,7 +38,7 @@ export function CommandForm({ roverCount, client, onCommandsSubmitted }: Command
       >
         {Array.from({ length: roverCount }, (_, i) => (
           <option key={i} value={i}>
-            {i}
+            Rover {i}
           </option>
         ))}
       </select>
@@ -48,7 +48,9 @@ export function CommandForm({ roverCount, client, onCommandsSubmitted }: Command
         value={commandsText}
         onChange={(e) => setCommandsText(e.target.value)}
       />
-      <button type="submit">Send commands</button>
+      <div className="actions">
+        <button type="submit">Send commands</button>
+      </div>
       {error && <p role="alert">{error}</p>}
     </form>
   );
