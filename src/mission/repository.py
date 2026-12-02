@@ -12,6 +12,10 @@ class SessionRepository(ABC):
     def save(self, session: Session) -> None:
         raise NotImplementedError
 
+    @abstractmethod
+    def delete(self) -> None:
+        raise NotImplementedError
+
 
 class InMemorySessionRepository(SessionRepository):
     def __init__(self) -> None:
@@ -24,3 +28,7 @@ class InMemorySessionRepository(SessionRepository):
 
     def save(self, session: Session) -> None:
         self._session = session
+
+    def delete(self) -> None:
+        self.load()
+        self._session = None

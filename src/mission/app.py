@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 import httpx
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
@@ -242,6 +242,14 @@ def create_session(
         "rovers": [r.model_dump() for r in body.rovers],
         "history": [],
     }
+
+
+@app.delete("/api/v1/session", status_code=204)
+def reset_session(repo: SessionRepository = Depends(get_repository)) -> Response:
+    """Remove the active session (MISSION-STORY-004); 404 when there is none."""
+    repo.delete()
+    logger.info("Session reset")
+    return Response(status_code=204)
 
 
 @app.post("/api/v1/session/commands")
