@@ -1,0 +1,38 @@
+"""End-to-end checks for SIMULATION-STORY-002 against the running runtime container."""
+
+import httpx
+import pytest
+
+from tests.contract.settings import GATEWAY_URL
+
+pytestmark = pytest.mark.contract
+
+
+def start_session(rover):
+    response = httpx.post(
+        f"{GATEWAY_URL}/api/v1/session",
+        json={"plateau": {"width": 5, "height": 5}, "rovers": [rover]},
+    )
+    assert response.status_code == 200
+
+
+def send_commands(commands):
+    return httpx.post(
+        f"{GATEWAY_URL}/api/v1/session/commands",
+        json={"rover_index": 0, "commands": commands},
+    )
+
+
+def test_simulation_story_002_s1_given_rover_0_0_s_when_m_submitted_then_rover_stays_and_step_out_of_bounds():
+    """SIMULATION-STORY-002-S1: MOVE_FORWARD rejected at the south edge facing S."""
+    # GIVEN
+    start_session({"x": 0, "y": 0, "heading": "S"})
+
+    # WHEN
+    response = send_commands("M")
+
+    # THEN
+    assert response.status_code == 200
+    body = response.json()
+    assert body["rovers"][0] == {"x": 0, "y": 0, "heading": "S"}
+    assert body["steps"][0]["rejection"] == "OUT_OF_BOUNDS"
