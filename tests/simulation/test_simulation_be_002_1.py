@@ -46,3 +46,16 @@ def test_simulation_be_002_1_s2_given_rover_2_5_n_when_move_forward_then_rover_u
     # THEN
     assert response.status_code == 200
     assert response.json() == {"rover": rover, "rejection": "OUT_OF_BOUNDS"}
+
+
+def test_simulation_be_002_1_s3_given_rover_5_2_e_when_move_forward_then_rover_unchanged_and_out_of_bounds():
+    """SIMULATION-BE-002.1-S3: MOVE_FORWARD east from (5,2) on plateau 5 5 is rejected."""
+    # GIVEN: the rover stands on the right column (x = width)
+    rover = {"x": 5, "y": 2, "heading": "E"}
+
+    # WHEN
+    response = move(rover, "MOVE_FORWARD")
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json() == {"rover": rover, "rejection": "OUT_OF_BOUNDS"}
