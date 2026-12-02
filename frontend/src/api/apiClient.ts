@@ -31,34 +31,26 @@ function describeDetail(detail: string | ValidationIssue[]): string {
   return detail.map((issue) => `${issue.loc.slice(1).join(".")}: ${issue.msg}`).join("; ");
 }
 
-export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionApi & CommandsApi {
-  return {
-    async createSession(request) {
-      const response = await fetchFn(`${baseUrl}/api/v1/session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        const detail = body?.detail ?? `Request failed with status ${response.status}`;
-        throw new ApiError(response.status, body?.error, describeDetail(detail));
-      }
-      return body;
-    },
+async function call<T>(fetchFn: typeof fetch, url: string, init?: RequestInit): Promise<T> {
+  const response = await (init ? fetchFn(url, init) : fetchFn(url));
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const detail = body?.detail ?? `Request failed with status ${response.status}`;
+    throw new ApiError(response.status, body?.error, describeDetail(detail));
+  }
+  return body;
+}
 
-    async submitCommands(request) {
-      const response = await fetchFn(`${baseUrl}/api/v1/session/commands`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      const body = await response.json().catch(() => null);
-      if (!response.ok) {
-        const detail = body?.detail ?? `Request failed with status ${response.status}`;
-        throw new ApiError(response.status, body?.error, describeDetail(detail));
-      }
-      return body;
-    },
+export function createHttpClient(fetchFn: typeof fetch, baseUrl = ""): SessionApi & CommandsApi {
+  const post = <T>(path: string, payload: unknown) =>
+    call<T>(fetchFn, `${baseUrl}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+  return {
+    createSession: (request) => post("/api/v1/session", request),
+    submitCommands: (request) => post("/api/v1/session/commands", request),
   };
 }
