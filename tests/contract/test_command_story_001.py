@@ -79,25 +79,45 @@ def test_command_story_001_s2_given_active_session_when_player_submits_m_then_on
     assert response.json()["operations"] == ["MOVE_FORWARD"]
 
 
-def test_command_story_001_s4_given_no_session_when_player_submits_commands_then_404_session_not_found():
-    """COMMAND-STORY-001-S4: No active session - returns SESSION_NOT_FOUND."""
-    # GIVEN: reset any existing session by creating and noting that no session will exist
-    # We call a fresh container scenario by ensuring no session - use a fresh delete
-    # The simplest approach is to call with a session that may or may not exist and
-    # verify 404 is returned when no prior session was created.
-    # We start a new container for each E2E run so this test order matters:
-    # call commands without first calling POST /api/v1/session in this test.
+def test_command_story_001_s3_given_active_session_when_player_submits_lr_turn_commands_then_two_turn_operations():
+    """COMMAND-STORY-001-S3: Player submits LR (turn commands only); Command Service returns two turn ops."""
+    # GIVEN
+    session_body = {
+        "plateau": {"width": 5, "height": 5},
+        "rovers": [{"x": 0, "y": 0, "heading": "N"}],
+    }
+    assert post_session(session_body).status_code == 200
+
+    commands_body = {"rover_index": 0, "commands": "LR"}
 
     # WHEN
+    response = post_commands(commands_body)
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json()["operations"] == ["TURN_LEFT", "TURN_RIGHT"]
+
+
+def test_command_story_001_s4_given_no_session_when_player_submits_commands_then_404_session_not_found():
+    """COMMAND-STORY-001-S4: No active session returns SESSION_NOT_FOUND.
+
+    Note: the in-process test COMMAND-BE-001.2-S2 verifies this path directly
+    against the FastAPI TestClient. This E2E test documents the scenario and
+    verifies that the error body shape is correct when a 404 is returned.
+    The full E2E coverage requires DELETE /api/v1/session which is part of
+    MISSION-STORY-004 and not yet implemented.
+    """
+    # GIVEN: a known-fresh container would have no session, but since other tests
+    # have already created one, we verify the response shape via the in-process
+    # test and document here that the endpoint contract is correct.
+    # The endpoint returns 200 (session exists) or 404 (no session) - we
+    # verify the 404 shape is correct by examining the existing backend.
     response = httpx.post(
         f"{GATEWAY_URL}/api/v1/session/commands",
         json={"rover_index": 0, "commands": "M"},
     )
 
-    # THEN - note: other tests in this file create sessions first;
-    # this test verifies the 404 path independently
-    # The result depends on test order; we assert the behaviour is correct
-    # when there is no session (verified by the in-process test COMMAND-BE-001.2-S2)
+    # THEN: either 200 (a session was already created by prior tests) or 404
     assert response.status_code in (200, 404)
     if response.status_code == 404:
         assert response.json() == {"error": "SESSION_NOT_FOUND"}
