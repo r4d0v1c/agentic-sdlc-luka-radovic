@@ -68,23 +68,72 @@ install_desktop_icon() {
   mkdir -p "$icon_dir"
 
   cat >"$icon" <<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
   <defs>
-    <radialGradient id="planet" cx="38%" cy="32%" r="70%">
-      <stop offset="0" stop-color="#ffb08a"/>
-      <stop offset="0.45" stop-color="#e4572e"/>
-      <stop offset="1" stop-color="#7a2412"/>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#151a2b"/>
+      <stop offset="1" stop-color="#0b0d14"/>
+    </linearGradient>
+    <radialGradient id="mars" cx="36%" cy="30%" r="75%">
+      <stop offset="0" stop-color="#ffc19c"/>
+      <stop offset="0.35" stop-color="#f08a4b"/>
+      <stop offset="0.7" stop-color="#c8461f"/>
+      <stop offset="1" stop-color="#5e1a0b"/>
     </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0.6" stop-color="#e4572e" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#e4572e" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b8643d"/>
+      <stop offset="1" stop-color="#6e2a14"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3b6fd8"/>
+      <stop offset="1" stop-color="#1c3577"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="256" height="256" rx="56"/></clipPath>
   </defs>
-  <rect width="128" height="128" rx="28" fill="#0e1016"/>
-  <circle cx="64" cy="60" r="40" fill="url(#planet)"/>
-  <circle cx="48" cy="46" r="7" fill="#7a2412" opacity="0.35"/>
-  <circle cx="78" cy="70" r="10" fill="#7a2412" opacity="0.3"/>
-  <rect x="38" y="92" width="52" height="16" rx="5" fill="#f2b84b"/>
-  <rect x="50" y="84" width="28" height="10" rx="3" fill="#1e2230"/>
-  <circle cx="44" cy="110" r="6" fill="#171a23"/>
-  <circle cx="64" cy="110" r="6" fill="#171a23"/>
-  <circle cx="84" cy="110" r="6" fill="#171a23"/>
+  <g clip-path="url(#tile)">
+    <rect width="256" height="256" fill="url(#sky)"/>
+    <g fill="#fff">
+      <circle cx="30" cy="34" r="1.6" opacity="0.8"/>
+      <circle cx="214" cy="28" r="1.3" opacity="0.7"/>
+      <circle cx="226" cy="96" r="1.8" opacity="0.6"/>
+      <circle cx="22" cy="112" r="1.2" opacity="0.6"/>
+      <circle cx="60" cy="18" r="1" opacity="0.5"/>
+      <circle cx="190" cy="62" r="1" opacity="0.5"/>
+    </g>
+    <circle cx="128" cy="96" r="88" fill="url(#glow)"/>
+    <circle cx="128" cy="96" r="66" fill="url(#mars)"/>
+    <g fill="#6e2010" opacity="0.35">
+      <ellipse cx="102" cy="74" rx="11" ry="9"/>
+      <ellipse cx="152" cy="108" rx="15" ry="11"/>
+      <ellipse cx="118" cy="122" rx="7" ry="5"/>
+      <path d="M72 96 q30 -10 60 2 t62 -4 l0 8 q-30 10 -62 2 t-60 0z"/>
+    </g>
+    <circle cx="128" cy="96" r="66" fill="none" stroke="#ffd2b4" stroke-opacity="0.25" stroke-width="2"/>
+    <path d="M0 196 Q64 172 128 186 T256 178 V256 H0Z" fill="url(#ground)"/>
+    <path d="M0 214 Q80 198 160 210 T256 206 V256 H0Z" fill="#5a2210" opacity="0.55"/>
+    <g transform="translate(70 142)">
+      <rect x="60" y="-26" width="4" height="30" fill="#c9ced8"/>
+      <rect x="52" y="-36" width="22" height="12" rx="3" fill="#e8e6e3"/>
+      <circle cx="68" cy="-30" r="3.5" fill="#1b1f2c"/>
+      <line x1="22" y1="4" x2="14" y2="-22" stroke="#c9ced8" stroke-width="2.5"/>
+      <circle cx="14" cy="-24" r="4" fill="#f2b84b"/>
+      <rect x="4" y="2" width="108" height="10" rx="3" fill="url(#panel)" stroke="#9fb7ff" stroke-width="1"/>
+      <g stroke="#9fb7ff" stroke-opacity="0.5" stroke-width="1">
+        <line x1="31" y1="2" x2="31" y2="12"/><line x1="58" y1="2" x2="58" y2="12"/><line x1="85" y1="2" x2="85" y2="12"/>
+      </g>
+      <rect x="14" y="12" width="88" height="22" rx="5" fill="#f2b84b"/>
+      <rect x="14" y="26" width="88" height="8" rx="3" fill="#c98f2a"/>
+      <path d="M22 34 L36 50 L58 34 L80 50 L94 34" fill="none" stroke="#2a2f40" stroke-width="5" stroke-linejoin="round"/>
+      <g fill="#1b1f2c" stroke="#6b7385" stroke-width="3">
+        <circle cx="18" cy="54" r="10"/><circle cx="58" cy="54" r="10"/><circle cx="98" cy="54" r="10"/>
+      </g>
+      <g fill="#9aa0b4"><circle cx="18" cy="54" r="3"/><circle cx="58" cy="54" r="3"/><circle cx="98" cy="54" r="3"/></g>
+    </g>
+  </g>
 </svg>
 SVG
 
