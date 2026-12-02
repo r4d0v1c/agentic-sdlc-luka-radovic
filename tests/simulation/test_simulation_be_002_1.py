@@ -59,3 +59,19 @@ def test_simulation_be_002_1_s3_given_rover_5_2_e_when_move_forward_then_rover_u
     # THEN
     assert response.status_code == 200
     assert response.json() == {"rover": rover, "rejection": "OUT_OF_BOUNDS"}
+
+
+def test_simulation_be_002_1_s4_given_rover_0_0_s_when_turn_left_then_rover_faces_e_and_no_rejection():
+    """SIMULATION-BE-002.1-S4: turn commands at the boundary are never rejected."""
+    # GIVEN: the rover stands in the corner facing off the plateau
+    rover = {"x": 0, "y": 0, "heading": "S"}
+
+    # WHEN
+    response = move(rover, "TURN_LEFT")
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json() == {
+        "rover": {"x": 0, "y": 0, "heading": "E"},
+        "rejection": None,
+    }
