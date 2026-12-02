@@ -2,6 +2,7 @@
 # Mars Rover kata: checks the prerequisites, builds the image and runs the kata.
 #
 #   ./start.sh            build and start the kata on http://localhost:8080
+#                         (on Linux also adds a Mars Rover icon to the Desktop)
 #   ./start.sh test       run backend, frontend and end-to-end tests in Docker
 #   ./start.sh logs       follow the logs of the running kata
 #   ./start.sh stop       stop and remove the running kata
@@ -41,6 +42,71 @@ wait_until_ready() {
   fail "The kata did not answer within 60 seconds (logs above)."
 }
 
+desktop_dir() {
+  local dir=""
+  if command -v xdg-user-dir >/dev/null 2>&1; then
+    dir="$(xdg-user-dir DESKTOP 2>/dev/null || true)"
+  fi
+  if [ -z "$dir" ] || [ "$dir" = "$HOME" ]; then
+    dir="$HOME/Desktop"
+  fi
+  printf '%s' "$dir"
+}
+
+# Linux desktops only: adds a Mars Rover launcher that opens the kata in the
+# default browser. Skipped quietly anywhere else.
+install_desktop_icon() {
+  local desktop icon_dir icon launcher
+  desktop="$(desktop_dir)"
+  if [ "$(uname -s)" != "Linux" ] || [ ! -d "$desktop" ] || ! command -v xdg-open >/dev/null 2>&1; then
+    return 0
+  fi
+
+  icon_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+  icon="$icon_dir/mars-rover.svg"
+  launcher="$desktop/mars-rover.desktop"
+  mkdir -p "$icon_dir"
+
+  cat >"$icon" <<'SVG'
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="planet" cx="38%" cy="32%" r="70%">
+      <stop offset="0" stop-color="#ffb08a"/>
+      <stop offset="0.45" stop-color="#e4572e"/>
+      <stop offset="1" stop-color="#7a2412"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#0e1016"/>
+  <circle cx="64" cy="60" r="40" fill="url(#planet)"/>
+  <circle cx="48" cy="46" r="7" fill="#7a2412" opacity="0.35"/>
+  <circle cx="78" cy="70" r="10" fill="#7a2412" opacity="0.3"/>
+  <rect x="38" y="92" width="52" height="16" rx="5" fill="#f2b84b"/>
+  <rect x="50" y="84" width="28" height="10" rx="3" fill="#1e2230"/>
+  <circle cx="44" cy="110" r="6" fill="#171a23"/>
+  <circle cx="64" cy="110" r="6" fill="#171a23"/>
+  <circle cx="84" cy="110" r="6" fill="#171a23"/>
+</svg>
+SVG
+
+  cat >"$launcher" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Mars Rover
+Comment=Open Mars Rover Mission Control in the browser
+Exec=xdg-open http://localhost:$PORT
+Icon=$icon
+Terminal=false
+Categories=Education;
+DESKTOP
+  chmod +x "$launcher"
+  # GNOME asks before running untrusted launchers; mark ours as trusted.
+  if command -v gio >/dev/null 2>&1; then
+    gio set "$launcher" metadata::trusted true >/dev/null 2>&1 || true
+  fi
+  info "Desktop icon: $launcher"
+}
+
 start() {
   require_docker
   info "Building the kata image ($IMAGE)"
@@ -50,6 +116,7 @@ start() {
   docker run -d --name "$CONTAINER" -p "$PORT:8080" "$IMAGE" >/dev/null ||
     fail "Could not start the container. Is port $PORT already in use? Try PORT=9090 ./start.sh"
   wait_until_ready "$CONTAINER"
+  install_desktop_icon
   info "Mars Rover is running at http://localhost:$PORT"
   info "Stop it with ./start.sh stop"
 }

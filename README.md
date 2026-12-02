@@ -63,7 +63,9 @@ cd agentic-sdlc-luka-radovic
 Open <http://localhost:8080>.
 
 `start.sh` checks that Docker is installed and running, builds the image,
-starts the container and waits until the kata answers.
+starts the container and waits until the kata answers. On a Linux desktop it
+also adds a **Mars Rover** icon to the Desktop that opens the app in the
+default browser.
 
 | Command | What it does |
 |---------|--------------|
