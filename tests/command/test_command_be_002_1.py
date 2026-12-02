@@ -1,0 +1,26 @@
+"""Tests for COMMAND-BE-002.1: the Command Parser rejects unrecognised characters.
+
+POST /api/v1/commands/parse on the Command Service (127.0.0.1:8001).
+"""
+
+from fastapi.testclient import TestClient
+
+from src.command.app import app
+
+client = TestClient(app)
+
+
+def test_command_be_002_1_s1_given_lmx_when_post_parse_then_422_unknown_command_at_position_2():
+    """COMMAND-BE-002.1-S1: Single unknown character at position 2 triggers 422."""
+    # GIVEN
+    request_body = {"commands": "LMX"}
+
+    # WHEN
+    response = client.post("/api/v1/commands/parse", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "UNKNOWN_COMMAND",
+        "detail": "Unrecognised character 'X' at position 2",
+    }
