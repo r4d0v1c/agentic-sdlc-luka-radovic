@@ -17,6 +17,16 @@ class StubCommandClient:
         return self.operations
 
 
+class RejectingSimulationClient:
+    """Stub Simulation Service that refuses every move with the given reason."""
+
+    def __init__(self, rejection):
+        self.rejection = rejection
+
+    def move(self, rover, operation, plateau, occupied_positions):
+        return {"rover": dict(rover), "rejection": self.rejection}
+
+
 class RecordingSimulationClient:
     """Stub that applies the real domain rules and records every call."""
 
