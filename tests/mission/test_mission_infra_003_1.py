@@ -4,12 +4,7 @@ The status code comes from the endpoint, and the uvicorn access log line that
 carries it reaches the container output through supervisord.
 """
 
-from tests.mission.runtime_config import supervisord_program
-
-
-def mission_access_log_reaches_docker_logs():
-    mission = supervisord_program("mission")
-    return "stdout_logfile=/dev/stdout" in mission and "--no-access-log" not in mission
+from tests.mission.runtime_config import mission_access_log_reaches_docker_logs
 
 
 def test_mission_infra_003_1_s1_given_active_session_when_history_fetched_then_200_reaches_the_access_log(

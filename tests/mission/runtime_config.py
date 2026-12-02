@@ -21,3 +21,8 @@ def read_supervisord_conf() -> str:
 def supervisord_program(name: str) -> str:
     section = read_supervisord_conf().split(f"[program:{name}]", 1)[1]
     return section.split("\n[", 1)[0]
+
+
+def mission_access_log_reaches_docker_logs() -> bool:
+    mission = supervisord_program("mission")
+    return "stdout_logfile=/dev/stdout" in mission and "--no-access-log" not in mission
