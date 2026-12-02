@@ -185,3 +185,42 @@ def test_simulation_be_001_2_s2_given_two_rovers_when_move_called_then_occupied_
         assert call["occupied_positions"] == [{"x": 3, "y": 3}]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_simulation_be_001_2_s3_given_completed_kata_loop_when_history_inspected_then_every_step_carries_full_resulting_state():
+    """SIMULATION-BE-001.2-S3: Every Step record contains the full resulting state."""
+    # GIVEN
+    repo = _active_session_repo()
+    command_client = StubCommandClient(KATA_OPERATIONS)
+    simulation_client = RecordingSimulationClient()
+    app.dependency_overrides[get_repository] = lambda: repo
+    app.dependency_overrides[get_command_client] = lambda: command_client
+    app.dependency_overrides[get_simulation_client] = lambda: simulation_client
+    client = TestClient(app)
+
+    try:
+        # WHEN
+        response = _post_commands(client, rover_index=0, commands="LMLMLMLMM")
+        assert response.status_code == 200
+
+        # THEN: every Step has non-null rover_index, operation,
+        # resulting_position and resulting_heading
+        history = repo.load().history
+        assert len(history) == 9
+        for step in history:
+            assert step["rover_index"] == 0
+            assert step["operation"] in (
+                "TURN_LEFT",
+                "TURN_RIGHT",
+                "MOVE_FORWARD",
+            )
+            assert set(step["resulting_position"]) == {"x", "y"}
+            assert step["resulting_heading"] in ("N", "E", "S", "W")
+            assert step["rejection"] is None
+
+        # The final Step shows the kata result
+        final = history[-1]
+        assert final["resulting_position"] == {"x": 1, "y": 3}
+        assert final["resulting_heading"] == "N"
+    finally:
+        app.dependency_overrides.clear()
