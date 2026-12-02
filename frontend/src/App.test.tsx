@@ -216,4 +216,40 @@ describe("COMMAND-FE-002.1", () => {
     expect(screen.getByRole("alert")).not.toHaveTextContent("422");
     expect(screen.getByLabelText("Commands")).toHaveValue("LMX");
   });
+
+  it("COMMAND-FE-002.1-S2: given the Command Form shows an UNKNOWN_COMMAND error when the player resubmits LM and the API accepts it then no error is shown", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 2, y: 2, heading: "N" }],
+      history: [],
+    });
+    const submitCommands = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(422, "UNKNOWN_COMMAND", UNKNOWN_COMMAND_DETAIL))
+      .mockResolvedValueOnce({
+        operations: ["TURN_LEFT", "MOVE_FORWARD"],
+        rovers: [{ x: 1, y: 2, heading: "W" }],
+        steps: [],
+      });
+    render(<App client={{ createSession, submitCommands }} />);
+    await createOneRoverSession(user);
+    await user.type(await screen.findByLabelText("Commands"), "LMX");
+    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNKNOWN_COMMAND_DETAIL);
+
+    // WHEN
+    await user.clear(screen.getByLabelText("Commands"));
+    await user.type(screen.getByLabelText("Commands"), "LM");
+    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+
+    // THEN
+    expect(
+      await within(
+        await screen.findByRole("gridcell", { name: "Cell (1,2)" }),
+      ).findByRole("img", { name: "Rover 0 facing W" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
