@@ -49,3 +49,30 @@ describe("MISSION-FE-001.2", () => {
     expect(screen.getAllByRole("img")).toHaveLength(1);
   });
 });
+
+describe("SIMULATION-FE-003.1", () => {
+  it("SIMULATION-FE-003.1-S2: given one COLLISION and one OUT_OF_BOUNDS rejection when GridView renders then the two indicators are distinguishable", () => {
+    // GIVEN
+    const plateau = { width: 5, height: 5 };
+    const rovers = [
+      { x: 2, y: 2, heading: "N" as const },
+      { x: 0, y: 0, heading: "S" as const },
+    ];
+
+    // WHEN
+    render(
+      <GridView
+        plateau={plateau}
+        rovers={rovers}
+        rejections={{ 0: "COLLISION", 1: "OUT_OF_BOUNDS" }}
+      />,
+    );
+
+    // THEN
+    const collision = within(screen.getByRole("gridcell", { name: "Cell (2,2)" })).getByRole("status");
+    const outOfBounds = within(screen.getByRole("gridcell", { name: "Cell (0,0)" })).getByRole("status");
+    expect(collision).toHaveTextContent("Collision");
+    expect(outOfBounds).toHaveTextContent("Out of bounds");
+    expect(collision.textContent).not.toBe(outOfBounds.textContent);
+  });
+});
