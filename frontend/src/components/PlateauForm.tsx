@@ -61,7 +61,7 @@ export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
       <button type="button" onClick={() => setRoverTexts([...roverTexts, ""])}>
         Add rover
       </button>
-      <button type="submit">Submit</button>
+      <button type="submit">Create session</button>
       {error && <p role="alert">{error}</p>}
     </form>
   );

@@ -17,7 +17,7 @@ describe("MISSION-FE-001.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // THEN
     expect(createSession).toHaveBeenCalledWith({
@@ -44,14 +44,14 @@ describe("MISSION-FE-001.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "2 2 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // THEN
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Two or more rovers share the same initial cell",
     );
     expect(screen.getByLabelText("Plateau")).toHaveValue("5 5");
-    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeInTheDocument();
   });
 
   it("MISSION-FE-001.1-S3: given the API rejects an out of bounds rover when the player submits Rover 0 at 5 5 N on plateau 3 3 then the form shows the detail text and stays open", async () => {
@@ -66,13 +66,13 @@ describe("MISSION-FE-001.1", () => {
     // WHEN
     await user.type(screen.getByLabelText("Plateau"), "3 3");
     await user.type(screen.getByLabelText("Rover 0"), "5 5 N");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // THEN
     expect(await screen.findByRole("alert")).toHaveTextContent(detail);
     expect(screen.getByLabelText("Plateau")).toHaveValue("3 3");
     expect(screen.getByLabelText("Rover 0")).toHaveValue("5 5 N");
-    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeInTheDocument();
   });
 
   it("MISSION-FE-001.1-blank: given an unused empty rover field when the player submits then the API client is called without that rover", async () => {
@@ -85,7 +85,7 @@ describe("MISSION-FE-001.1", () => {
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // THEN
     expect(createSession).toHaveBeenCalledWith({

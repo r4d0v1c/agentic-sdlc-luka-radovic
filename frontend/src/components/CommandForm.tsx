@@ -48,7 +48,7 @@ export function CommandForm({ roverCount, client, onCommandsSubmitted }: Command
         value={commandsText}
         onChange={(e) => setCommandsText(e.target.value)}
       />
-      <button type="submit">Submit</button>
+      <button type="submit">Send commands</button>
       {error && <p role="alert">{error}</p>}
     </form>
   );

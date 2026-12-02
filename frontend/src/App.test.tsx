@@ -54,12 +54,12 @@ describe("SIMULATION-FE-001.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN: submit LMLMLMLMM for Rover 0
     await user.selectOptions(await screen.findByLabelText("Rover"), "0");
     await user.type(screen.getByLabelText("Commands"), "LMLMLMLMM");
-    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+    await user.click(await screen.findByRole("button", { name: "Send commands" }));
 
     // THEN: Grid View renders Rover 0 at (1,3) facing N
     expect(
@@ -105,12 +105,12 @@ describe("SIMULATION-FE-001.1", () => {
     // create the session with Rover 0 at 2 2 N
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN: submit command L for Rover 0
     await user.selectOptions(await screen.findByLabelText("Rover"), "0");
     await user.type(screen.getByLabelText("Commands"), "L");
-    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+    await user.click(await screen.findByRole("button", { name: "Send commands" }));
 
     // THEN: Grid View renders Rover 0 at cell (2,2) facing W
     expect(
@@ -142,7 +142,7 @@ describe("MISSION-FE-001.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // THEN
     expect(await screen.findAllByRole("img")).toHaveLength(2);
@@ -180,13 +180,13 @@ describe("COMMAND-FE-001.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN
     // CommandForm is now visible; submit a command
     await user.selectOptions(await screen.findByLabelText("Rover"), "0");
     await user.type(screen.getByLabelText("Commands"), "LMLMLMLMM");
-    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
 
     // THEN
     expect(submitCommands).toHaveBeenCalledWith({
@@ -201,7 +201,7 @@ const UNKNOWN_COMMAND_DETAIL = "Unrecognised character 'X' at position 2";
 async function createOneRoverSession(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText("Plateau"), "5 5");
   await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
-  await user.click(screen.getByRole("button", { name: "Submit" }));
+  await user.click(screen.getByRole("button", { name: "Create session" }));
 }
 
 describe("COMMAND-FE-002.1", () => {
@@ -221,7 +221,7 @@ describe("COMMAND-FE-002.1", () => {
 
     // WHEN
     await user.type(await screen.findByLabelText("Commands"), "LMX");
-    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
 
     // THEN
     expect(await screen.findByRole("alert")).toHaveTextContent(UNKNOWN_COMMAND_DETAIL);
@@ -248,13 +248,13 @@ describe("COMMAND-FE-002.1", () => {
     render(<App client={makeClient({ createSession, submitCommands })} />);
     await createOneRoverSession(user);
     await user.type(await screen.findByLabelText("Commands"), "LMX");
-    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(UNKNOWN_COMMAND_DETAIL);
 
     // WHEN
     await user.clear(screen.getByLabelText("Commands"));
     await user.type(screen.getByLabelText("Commands"), "LM");
-    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
 
     // THEN
     expect(
@@ -291,11 +291,11 @@ describe("SIMULATION-FE-002.1", () => {
     render(<App client={makeClient({ createSession, submitCommands })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "0 0 S");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN: the player sends M to Rover 0
     await user.type(await screen.findByLabelText("Commands"), "M");
-    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+    await user.click(await screen.findByRole("button", { name: "Send commands" }));
 
     // THEN: the rover is unchanged and its cell carries the out-of-bounds indicator
     const cell = await screen.findByRole("gridcell", { name: "Cell (0,0)" });
@@ -336,11 +336,11 @@ describe("SIMULATION-FE-003.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "2 3 N");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN: the player sends M to Rover 0
     await user.type(await screen.findByLabelText("Commands"), "M");
-    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+    await user.click(await screen.findByRole("button", { name: "Send commands" }));
 
     // THEN: Rover 0 stays and is marked, Rover 1 is untouched, no error is shown
     const cell = await screen.findByRole("gridcell", { name: "Cell (2,2)" });
@@ -374,9 +374,9 @@ describe("MISSION-FE-003.2", () => {
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
     await user.type(await screen.findByLabelText("Commands"), "M");
-    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+    await user.click(await screen.findByRole("button", { name: "Send commands" }));
     await screen.findByRole("img", { name: "Rover 0 facing N" });
 
     // WHEN
@@ -405,7 +405,7 @@ describe("MISSION-FE-003.2", () => {
     render(<App client={makeClient({ createSession, fetchHistory })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN
     await user.click(await screen.findByRole("button", { name: "Replay" }));
@@ -449,7 +449,7 @@ describe("MISSION-FE-003.1", () => {
     render(<App client={makeClient({ createSession, fetchHistory, submitCommands })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
     await user.click(await screen.findByRole("button", { name: "Replay" }));
 
     // WHEN
@@ -489,7 +489,7 @@ describe("MISSION-STORY-003", () => {
     render(<App client={makeClient({ createSession, fetchHistory })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "0 0 S");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
     await user.click(await screen.findByRole("button", { name: "Replay" }));
     const cell = screen.getByRole("gridcell", { name: "Cell (0,0)" });
     expect(within(cell).queryByRole("status")).not.toBeInTheDocument();
@@ -523,7 +523,7 @@ describe("MISSION-FE-004.1", () => {
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
     await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
     await user.click(await screen.findByRole("button", { name: "Replay" }));
     await screen.findByRole("button", { name: "Next Step" });
 
@@ -552,7 +552,7 @@ describe("MISSION-FE-004.1", () => {
     render(<App client={makeClient({ createSession, resetSession })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Create session" }));
 
     // WHEN
     await user.click(await screen.findByRole("button", { name: "Reset session" }));

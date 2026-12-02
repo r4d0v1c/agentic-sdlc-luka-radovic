@@ -21,7 +21,7 @@ describe("COMMAND-FE-001.1", () => {
     // WHEN
     await user.selectOptions(screen.getByLabelText("Rover"), "0");
     await user.type(screen.getByLabelText("Commands"), "LMLMLMLMM");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
 
     // THEN
     expect(submitCommands).toHaveBeenCalledWith({
@@ -48,10 +48,10 @@ describe("COMMAND-FE-001.1", () => {
 
     // WHEN
     await user.type(screen.getByLabelText("Commands"), "M");
-    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(screen.getByRole("button", { name: "Send commands" }));
 
     // THEN
     expect(await screen.findByRole("alert")).toHaveTextContent("No active session");
-    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send commands" })).toBeInTheDocument();
   });
 });
