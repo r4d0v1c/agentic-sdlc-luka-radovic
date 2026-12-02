@@ -141,4 +141,24 @@ describe("MISSION-FE-003.2 API Client (Chapter 6.5)", () => {
     expect(fetchFn).toHaveBeenCalledWith("http://localhost:8080/api/v1/session/history");
     expect(result).toEqual(replayData);
   });
+
+  it("MISSION-FE-003.2-S2: given a 404 with only an error code when fetchHistory is called then the ApiError message names SESSION_NOT_FOUND", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: "SESSION_NOT_FOUND" }),
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.fetchHistory();
+
+    // THEN
+    await expect(result).rejects.toMatchObject({
+      status: 404,
+      code: "SESSION_NOT_FOUND",
+      message: "SESSION_NOT_FOUND",
+    });
+  });
 });

@@ -388,4 +388,29 @@ describe("MISSION-FE-003.2", () => {
     const other = screen.getByRole("gridcell", { name: "Cell (3,3)" });
     expect(within(other).getByRole("img", { name: "Rover 1 facing E" })).toBeInTheDocument();
   });
+
+  it("MISSION-FE-003.2-S2: given the session is gone on the server when the player clicks Replay then the error is shown and no replay starts", async () => {
+    // GIVEN: the API answers the history request with 404 SESSION_NOT_FOUND
+    const user = userEvent.setup();
+    const rovers = [{ x: 1, y: 2, heading: "N" }];
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers,
+      history: [],
+    });
+    const fetchHistory = vi
+      .fn()
+      .mockRejectedValue(new ApiError(404, "SESSION_NOT_FOUND", "SESSION_NOT_FOUND"));
+    render(<App client={makeClient({ createSession, fetchHistory })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN
+    await user.click(await screen.findByRole("button", { name: "Replay" }));
+
+    // THEN
+    expect(await screen.findByRole("alert")).toHaveTextContent("SESSION_NOT_FOUND");
+    expect(screen.queryByRole("button", { name: "Next Step" })).not.toBeInTheDocument();
+  });
 });

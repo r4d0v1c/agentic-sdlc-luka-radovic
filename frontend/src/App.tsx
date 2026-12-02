@@ -29,6 +29,7 @@ export function App({ client }: AppProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [lastSteps, setLastSteps] = useState<Step[]>([]);
   const [replay, setReplay] = useState<Replay | null>(null);
+  const [replayError, setReplayError] = useState<string | null>(null);
 
   function handleCommandsSubmitted(
     _roverIndex: number,
@@ -57,8 +58,14 @@ export function App({ client }: AppProps) {
 
   async function handleReplay(): Promise<void> {
     // The history is fetched once; stepping never calls the backend (Chapter 6.5)
-    const fetched = await client.fetchHistory();
-    setReplay({ ...fetched, cursor: 0 });
+    try {
+      const fetched = await client.fetchHistory();
+      setReplay({ ...fetched, cursor: 0 });
+      setReplayError(null);
+    } catch (error) {
+      setReplay(null);
+      setReplayError(error instanceof Error ? error.message : String(error));
+    }
   }
 
   const rejections = Object.fromEntries(
@@ -80,6 +87,7 @@ export function App({ client }: AppProps) {
           <button type="button" onClick={handleReplay}>
             Replay
           </button>
+          {replayError && <p role="alert">{replayError}</p>}
           <GridView
             plateau={session.plateau}
             rovers={replay ? roversAt(replay) : session.rovers}

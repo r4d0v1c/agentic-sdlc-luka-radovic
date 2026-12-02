@@ -45,7 +45,7 @@ async function call<T>(fetchFn: typeof fetch, url: string, init?: RequestInit): 
   const response = await (init ? fetchFn(url, init) : fetchFn(url));
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = body?.detail ?? `Request failed with status ${response.status}`;
+    const detail = body?.detail ?? body?.error ?? `Request failed with status ${response.status}`;
     throw new ApiError(response.status, body?.error, describeDetail(detail));
   }
   return body;
