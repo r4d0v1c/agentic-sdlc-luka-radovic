@@ -72,3 +72,21 @@ def test_command_story_002_s2_given_rover_0_0_n_when_player_submits_xyz_then_422
         "detail": "Unrecognised character 'X' at position 0",
     }
     assert history() == []
+
+
+def test_command_story_002_s3_given_rover_2_2_n_when_player_submits_lm2m_then_422_and_no_operation_is_applied():
+    """COMMAND-STORY-002-S3: Unknown character in the middle of an otherwise valid string."""
+    # GIVEN
+    start_session(2, 2, "N")
+
+    # WHEN
+    response = submit("LM2M")
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "UNKNOWN_COMMAND",
+        "detail": "Unrecognised character '2' at position 2",
+    }
+    assert history() == []
+    assert submit("").json()["rovers"] == [{"x": 2, "y": 2, "heading": "N"}]
