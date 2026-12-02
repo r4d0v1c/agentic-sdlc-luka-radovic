@@ -8,7 +8,7 @@
 | COMMAND | Command Service (`127.0.0.1:8001`) | Parses raw command strings into ordered `Operation` lists; rejects unknown characters with `UnknownCommandError` | Chapter 5.1, 5.2 (05-building-block-view.md) |
 | SIMULATION | Simulation Service (`127.0.0.1:8002`) | Applies a single `Operation` to a `Rover` given `Plateau` dimensions and occupied positions; returns new rover state or `CommandRejection` | Chapter 5.1, 5.2 (05-building-block-view.md) |
 
-## Supporting Containers
+## Supporting Components (inside the single container)
 
 All processes run inside a single Docker container (ADR-011). The container is built and started with:
 
@@ -17,10 +17,10 @@ docker build -t mars-rover .
 docker run -p 8080:8080 mars-rover
 ```
 
-| Container | Technology | Port inside container | Responsibility |
-|-----------|------------|----------------------|----------------|
-| API Gateway / Static Server | nginx | `0.0.0.0:8080` (published to host as `localhost:8080`) | Single entry point; serves compiled React SPA as static files; proxies `/api/v1/session*` to `127.0.0.1:8000`, `/api/v1/commands*` to `127.0.0.1:8001`, `/api/v1/simulation*` to `127.0.0.1:8002` |
-| Frontend | React 18, TypeScript, Vite (compiled bundle served by nginx) | Served as static files via nginx on `localhost:8080` | Renders plateau grid and rover icons; collects player input; drives step-by-step replay |
+| Component | Technology | Runs as | Responsibility |
+|-----------|------------|---------|----------------|
+| API Gateway / Static Server | nginx | Process under supervisord on `0.0.0.0:8080` (published to host as `localhost:8080`) | Single entry point; serves compiled React SPA as static files; proxies `/api/v1/session*` to `127.0.0.1:8000`, `/api/v1/commands*` to `127.0.0.1:8001`, `/api/v1/simulation*` to `127.0.0.1:8002` |
+| Frontend | React 18, TypeScript, Vite | Compiled bundle of static files served by nginx; no own process or port | Renders plateau grid and rover icons; collects player input; drives step-by-step replay |
 
 Chapter 7.1 (07-deployment-view.md): nginx routing rules and process table.
 
