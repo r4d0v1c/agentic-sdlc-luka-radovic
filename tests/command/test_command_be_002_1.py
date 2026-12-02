@@ -40,3 +40,19 @@ def test_command_be_002_1_s2_given_zlm_when_post_parse_then_422_unknown_command_
         "error": "UNKNOWN_COMMAND",
         "detail": "Unrecognised character 'Z' at position 0",
     }
+
+
+def test_command_be_002_1_s3_given_lm2m_when_post_parse_then_422_unknown_command_digit_at_position_2():
+    """COMMAND-BE-002.1-S3: Unknown character between valid characters."""
+    # GIVEN
+    request_body = {"commands": "LM2M"}
+
+    # WHEN
+    response = client.post("/api/v1/commands/parse", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "UNKNOWN_COMMAND",
+        "detail": "Unrecognised character '2' at position 2",
+    }
