@@ -15,6 +15,14 @@ interface Replay extends HistoryResponse {
   cursor: number;
 }
 
+function rejectionsOf(steps: Step[]): Record<number, string> {
+  return Object.fromEntries(
+    steps
+      .filter((step) => step.rejection)
+      .map((step) => [step.rover_index, step.rejection as string]),
+  );
+}
+
 function roversAt(replay: Replay): Rover[] {
   const rovers = [...replay.initial_rovers];
   for (const step of replay.history.slice(0, replay.cursor)) {
@@ -73,11 +81,6 @@ export function App({ client }: AppProps) {
     }
   }
 
-  const rejections = Object.fromEntries(
-    lastSteps
-      .filter((step) => step.rejection)
-      .map((step) => [step.rover_index, step.rejection as string]),
-  );
 
   return (
     <main>
@@ -104,7 +107,7 @@ export function App({ client }: AppProps) {
           <GridView
             plateau={session.plateau}
             rovers={replay ? roversAt(replay) : session.rovers}
-            rejections={replay ? {} : rejections}
+            rejections={rejectionsOf(replay ? replay.history.slice(replay.cursor - 1, replay.cursor) : lastSteps)}
           />
         </>
       )}

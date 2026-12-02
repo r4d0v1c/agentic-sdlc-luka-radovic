@@ -462,3 +462,42 @@ describe("MISSION-FE-003.1", () => {
     expect(submitCommands).not.toHaveBeenCalled();
   });
 });
+
+describe("MISSION-STORY-003", () => {
+  it("MISSION-STORY-003-S3: given a rejected step in the history when the replay steps onto it then the rover stays and the grid shows the out-of-bounds indicator", async () => {
+    // GIVEN: Rover 0 at 0 0 S whose M was rejected as OUT_OF_BOUNDS
+    const user = userEvent.setup();
+    const initial = [{ x: 0, y: 0, heading: "S" }];
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: initial,
+      history: [],
+    });
+    const fetchHistory = vi.fn().mockResolvedValue({
+      initial_rovers: initial,
+      history: [
+        {
+          rover_index: 0,
+          operation: "MOVE_FORWARD",
+          resulting_position: { x: 0, y: 0 },
+          resulting_heading: "S",
+          rejection: "OUT_OF_BOUNDS",
+        },
+      ],
+    });
+    render(<App client={makeClient({ createSession, fetchHistory })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "0 0 S");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(await screen.findByRole("button", { name: "Replay" }));
+    const cell = screen.getByRole("gridcell", { name: "Cell (0,0)" });
+    expect(within(cell).queryByRole("status")).not.toBeInTheDocument();
+
+    // WHEN
+    await user.click(screen.getByRole("button", { name: "Next Step" }));
+
+    // THEN
+    expect(within(cell).getByRole("img", { name: "Rover 0 facing S" })).toBeInTheDocument();
+    expect(within(cell).getByRole("status")).toHaveTextContent("Out of bounds");
+  });
+});

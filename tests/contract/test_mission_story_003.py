@@ -72,3 +72,19 @@ def test_mission_story_003_s2_given_mm_submitted_when_history_fetched_then_each_
         {"x": 2, "y": 3, "heading": "N"},
         {"x": 2, "y": 4, "heading": "N"},
     ]
+
+
+def test_mission_story_003_s3_given_a_rejected_move_when_history_fetched_then_the_step_is_marked_out_of_bounds():
+    """MISSION-STORY-003-S3: a rejected step stays in the history with its rejection for the replay indicator."""
+    # GIVEN
+    start_session([{"x": 0, "y": 0, "heading": "S"}])
+    send_commands(0, "M")
+
+    # WHEN
+    response = fetch_history()
+
+    # THEN
+    assert response.status_code == 200
+    [step] = response.json()["history"]
+    assert step["rejection"] == "OUT_OF_BOUNDS"
+    assert position(step) == {"x": 0, "y": 0, "heading": "S"}
