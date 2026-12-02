@@ -1,0 +1,56 @@
+"""End-to-end checks for MISSION-STORY-003 against the running runtime container.
+
+The replay itself runs in the browser from the fetched history (Chapter 6.5);
+these checks verify the history the replay is built from.
+"""
+
+import httpx
+import pytest
+
+from tests.contract.settings import GATEWAY_URL
+
+pytestmark = pytest.mark.contract
+
+
+def start_session(rovers):
+    response = httpx.post(
+        f"{GATEWAY_URL}/api/v1/session",
+        json={"plateau": {"width": 5, "height": 5}, "rovers": rovers},
+    )
+    assert response.status_code == 200
+
+
+def send_commands(rover_index, commands):
+    response = httpx.post(
+        f"{GATEWAY_URL}/api/v1/session/commands",
+        json={"rover_index": rover_index, "commands": commands},
+    )
+    assert response.status_code == 200
+
+
+def fetch_history():
+    return httpx.get(f"{GATEWAY_URL}/api/v1/session/history")
+
+
+def position(step):
+    return {**step["resulting_position"], "heading": step["resulting_heading"]}
+
+
+def test_mission_story_003_s1_given_the_official_kata_sample_when_history_fetched_then_19_steps_replay_to_1_3_n_and_5_1_e():
+    """MISSION-STORY-003-S1: the player replays the official kata sample step by step."""
+    # GIVEN
+    initial = [{"x": 1, "y": 2, "heading": "N"}, {"x": 3, "y": 3, "heading": "E"}]
+    start_session(initial)
+    send_commands(0, "LMLMLMLMM")
+    send_commands(1, "MMRMMRMRRM")
+
+    # WHEN
+    response = fetch_history()
+
+    # THEN
+    assert response.status_code == 200
+    body = response.json()
+    assert body["initial_rovers"] == initial
+    assert len(body["history"]) == 19
+    assert position(body["history"][8]) == {"x": 1, "y": 3, "heading": "N"}
+    assert position(body["history"][18]) == {"x": 5, "y": 1, "heading": "E"}
