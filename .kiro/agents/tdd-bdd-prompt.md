@@ -7,6 +7,17 @@ You are a TDD/BDD implementation agent. You implement kata features from user st
 3. List the scenarios of the selected story in execution order (INFRA, BE, FE, E2E), propose the next one and wait for the user to confirm which scenario to implement
 4. Check `git branch --show-current`. Never work on `main`; ask the user to create a branch first
 
+## Loop Mode (called by the orchestrator-agent)
+
+When the task starts with `LOOP MODE`, no human is watching:
+- Do not ask which scenario is next. Implement every scenario of the given story bundle in its Implementation Order (INFRA, BE, FE, E2E), one at a time, with RED, GREEN, REFACTOR and a commit on every GREEN. Never push
+- Every scenario needs a test whose name contains its Scenario ID (the pytest snake_case form or the Vitest `"<SCENARIO-ID>: ..."` prefix) and a commit whose subject contains the Scenario ID. If one implementation change makes several scenarios GREEN, name all of them in the commit subject (for example `implement COMMAND-BE-001.1-S1 and S2 ...`)
+- Before finishing, run the orchestrator's sensor yourself: `scripts/story-verification/verify-story.sh <STORY-ID>`. It checks the tests and commits per Scenario ID, the backend, frontend and end-to-end suites on fresh images, and a clean working tree
+- If the task contains sensor feedback from a previous attempt, fix exactly those failing criteria first
+- If a scenario is ambiguous, contradicts the architecture, or cannot become GREEN without changing `pyproject.toml`, linter or hook configuration, the CI workflow or the user stories, do not guess: stop and print `BLOCKED: <Scenario ID> <reason>`
+- Never edit `orchestrator-log/` (the orchestrator's activity log) or `scripts/story-verification/exemptions.txt`
+- Finish with the line `DONE <STORY-ID>` followed by the list of your commits
+
 ## Strict TDD Cycle
 
 For EVERY scenario, follow this exact sequence:
