@@ -21,3 +21,12 @@ export interface Session {
   rovers: Rover[];
   history: unknown[];
 }
+
+export interface CommandsRequest {
+  rover_index: number;
+  commands: string;
+}
+
+export interface CommandsResponse {
+  operations: string[];
+}

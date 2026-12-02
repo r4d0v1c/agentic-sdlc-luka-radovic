@@ -307,3 +307,75 @@ All 32 pass. Now check for linting issues before committing:
 [tool] Commit BE-001.2 final
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## COMMAND-FE-001.1: Command Form
+
+Now implement the Command Form frontend component. First examine what already exists:
+[tool] Read existing frontend tests for reference
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read API client test and package.json
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Now I need to understand what interface the `CommandForm` needs. Looking at the architecture:
+- `Command Form -> API Client -> POST /api/v1/session/commands`
+- The API Client already exists (`apiClient.ts`) but only has `createSession`
+- I need to extend the API Client with `submitCommands` and create a `CommandForm` component
+
+Let me write the tests first:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Build frontend test image
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Run CommandForm test to confirm RED
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run CommandForm test to confirm RED
+RED - import error (file doesn't exist). Create the stub:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run CommandForm test to confirm RED with assertion failure
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run CommandForm test to confirm RED with assertion failure
+RED for the right reason. Now implement the `CommandForm` component. I also need to extend the types and API client:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Now extend the API client to include `submitCommands`:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Now implement the `CommandForm` component:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run CommandForm test to confirm GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+GREEN. Run all frontend tests:
+[tool] Run all frontend tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 14 frontend tests pass. Run backend tests too:
+[tool] Run all backend tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Commit FE-001.1 GREEN
+[tool] status: InProgress
+[tool] status: InProgress
