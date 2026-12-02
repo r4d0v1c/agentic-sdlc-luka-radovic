@@ -117,3 +117,24 @@ def test_simulation_be_001_1_s5_given_rover_2_2_n_when_move_forward_then_rover_2
         "rover": {"x": 2, "y": 3, "heading": "N"},
         "rejection": None,
     }
+
+
+def test_simulation_be_001_1_s6_given_rover_2_2_e_when_move_forward_then_rover_3_2_e():
+    """SIMULATION-BE-001.1-S6: MOVE_FORWARD heading E increments x by 1."""
+    # GIVEN
+    request_body = {
+        "rover": {"x": 2, "y": 2, "heading": "E"},
+        "operation": "MOVE_FORWARD",
+        "plateau": {"width": 5, "height": 5},
+        "occupied_positions": [],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/simulation/move", json=request_body)
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json() == {
+        "rover": {"x": 3, "y": 2, "heading": "E"},
+        "rejection": None,
+    }
