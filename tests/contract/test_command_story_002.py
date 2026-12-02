@@ -55,3 +55,20 @@ def test_command_story_002_s1_given_rover_1_2_n_when_player_submits_lmx_then_422
     }
     assert history() == []
     assert submit("").json()["rovers"] == [{"x": 1, "y": 2, "heading": "N"}]
+
+
+def test_command_story_002_s2_given_rover_0_0_n_when_player_submits_xyz_then_422_with_position_0_and_session_unchanged():
+    """COMMAND-STORY-002-S2: Command string consisting entirely of unknown characters."""
+    # GIVEN
+    start_session(0, 0, "N")
+
+    # WHEN
+    response = submit("XYZ")
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "UNKNOWN_COMMAND",
+        "detail": "Unrecognised character 'X' at position 0",
+    }
+    assert history() == []
