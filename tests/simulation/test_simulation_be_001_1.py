@@ -96,3 +96,24 @@ def test_simulation_be_001_1_s4_given_rover_0_0_n_when_turn_left_four_times_then
         assert body["rover"]["y"] == 0
         assert body["rejection"] is None
         request_body["rover"]["heading"] = expected
+
+
+def test_simulation_be_001_1_s5_given_rover_2_2_n_when_move_forward_then_rover_2_3_n():
+    """SIMULATION-BE-001.1-S5: MOVE_FORWARD heading N increments y by 1."""
+    # GIVEN
+    request_body = {
+        "rover": {"x": 2, "y": 2, "heading": "N"},
+        "operation": "MOVE_FORWARD",
+        "plateau": {"width": 5, "height": 5},
+        "occupied_positions": [],
+    }
+
+    # WHEN
+    response = client.post("/api/v1/simulation/move", json=request_body)
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json() == {
+        "rover": {"x": 2, "y": 3, "heading": "N"},
+        "rejection": None,
+    }
