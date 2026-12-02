@@ -193,9 +193,14 @@ def session_not_found_handler(request, exc: SessionNotFoundError):
 def get_history(
     repo: SessionRepository = Depends(get_repository),
 ) -> dict:
-    """Return the full step history for the active session (MISSION-INFRA-001.2-S1)."""
+    """Return the replay data of the active session (MISSION-BE-003.1)."""
     session = repo.load()
-    return {"history": session.history}
+    return {
+        "initial_rovers": [
+            {"x": r.x, "y": r.y, "heading": r.heading} for r in session.initial_rovers
+        ],
+        "history": session.history,
+    }
 
 
 def is_on_plateau(rover: Rover, plateau: dict) -> bool:

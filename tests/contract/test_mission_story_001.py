@@ -64,7 +64,7 @@ def test_mission_story_001_s2_given_existing_session_when_player_submits_new_one
     assert response.json() == {**second, "history": []}
     history = httpx.get(f"{GATEWAY_URL}/api/v1/session/history")
     assert history.status_code == 200
-    assert history.json() == {"history": []}
+    assert history.json() == {"initial_rovers": second["rovers"], "history": []}
 
 
 def test_mission_story_001_s3_given_two_rovers_in_one_cell_when_player_submits_then_422_overlapping_rovers_and_session_kept():
