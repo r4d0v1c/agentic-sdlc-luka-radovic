@@ -56,3 +56,19 @@ def test_command_be_002_1_s3_given_lm2m_when_post_parse_then_422_unknown_command
         "error": "UNKNOWN_COMMAND",
         "detail": "Unrecognised character '2' at position 2",
     }
+
+
+def test_command_be_002_1_s4_given_lowercase_lmr_when_post_parse_then_422_unknown_command_at_position_0():
+    """COMMAND-BE-002.1-S4: Lowercase letters are rejected (commands are case-sensitive)."""
+    # GIVEN
+    request_body = {"commands": "lmr"}
+
+    # WHEN
+    response = client.post("/api/v1/commands/parse", json=request_body)
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "UNKNOWN_COMMAND",
+        "detail": "Unrecognised character 'l' at position 0",
+    }
