@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "./api/apiClient";
 import { App } from "./App";
 
 const TWO_ROVER_SESSION = {
@@ -180,5 +181,39 @@ describe("COMMAND-FE-001.1", () => {
       rover_index: 0,
       commands: "LMLMLMLMM",
     });
+  });
+});
+
+const UNKNOWN_COMMAND_DETAIL = "Unrecognised character 'X' at position 2";
+
+async function createOneRoverSession(user: ReturnType<typeof userEvent.setup>) {
+  await user.type(screen.getByLabelText("Plateau"), "5 5");
+  await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+  await user.click(screen.getByRole("button", { name: "Submit" }));
+}
+
+describe("COMMAND-FE-002.1", () => {
+  it("COMMAND-FE-002.1-S1: given the API rejects LMX with UNKNOWN_COMMAND when the player submits it through App then the Command Form shows the detail and keeps the input", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 1, y: 2, heading: "N" }],
+      history: [],
+    });
+    const submitCommands = vi
+      .fn()
+      .mockRejectedValue(new ApiError(422, "UNKNOWN_COMMAND", UNKNOWN_COMMAND_DETAIL));
+    render(<App client={{ createSession, submitCommands }} />);
+    await createOneRoverSession(user);
+
+    // WHEN
+    await user.type(await screen.findByLabelText("Commands"), "LMX");
+    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+
+    // THEN
+    expect(await screen.findByRole("alert")).toHaveTextContent(UNKNOWN_COMMAND_DETAIL);
+    expect(screen.getByRole("alert")).not.toHaveTextContent("422");
+    expect(screen.getByLabelText("Commands")).toHaveValue("LMX");
   });
 });
