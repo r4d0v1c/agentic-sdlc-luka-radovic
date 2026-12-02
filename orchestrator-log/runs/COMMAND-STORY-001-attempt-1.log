@@ -189,3 +189,19 @@ Wait - this test passed immediately on first run, meaning there was no RED state
 [tool] Commit INFRA-001.3 GREEN
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## COMMAND-INFRA-001.4-S1: Logging observability
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run INFRA-001.4 test to confirm GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+GREEN immediately (the supervisord config was already set up correctly when we created the command program entry with `/dev/stdout` and `/dev/stderr`). Run all and commit:
+[tool] Run all tests and commit INFRA-001.4
+[tool] status: InProgress
+[tool] status: InProgress
