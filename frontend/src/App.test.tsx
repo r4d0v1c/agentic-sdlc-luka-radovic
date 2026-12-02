@@ -292,3 +292,51 @@ describe("SIMULATION-FE-002.1", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("SIMULATION-FE-003.1", () => {
+  it("SIMULATION-FE-003.1-S1: given Rover 1 in front of Rover 0 when the API answers M with a COLLISION step then the grid keeps both rovers and marks the collision", async () => {
+    // GIVEN: plateau 5 5 with Rover 0 at 2 2 N and Rover 1 at 2 3 N
+    const user = userEvent.setup();
+    const rovers = [
+      { x: 2, y: 2, heading: "N" },
+      { x: 2, y: 3, heading: "N" },
+    ];
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers,
+      history: [],
+    });
+    const submitCommands = vi.fn().mockResolvedValue({
+      operations: ["MOVE_FORWARD"],
+      rovers,
+      steps: [
+        {
+          rover_index: 0,
+          operation: "MOVE_FORWARD",
+          resulting_position: { x: 2, y: 2 },
+          resulting_heading: "N",
+          rejection: "COLLISION",
+        },
+      ],
+    });
+    render(<App client={{ createSession, submitCommands }} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "2 3 N");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN: the player sends M to Rover 0
+    await user.type(await screen.findByLabelText("Commands"), "M");
+    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+
+    // THEN: Rover 0 stays and is marked, Rover 1 is untouched, no error is shown
+    const cell = await screen.findByRole("gridcell", { name: "Cell (2,2)" });
+    expect(within(cell).getByRole("img", { name: "Rover 0 facing N" })).toBeInTheDocument();
+    expect(await within(cell).findByRole("status")).toHaveTextContent("Collision");
+    const other = screen.getByRole("gridcell", { name: "Cell (2,3)" });
+    expect(within(other).getByRole("img", { name: "Rover 1 facing N" })).toBeInTheDocument();
+    expect(within(other).queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});

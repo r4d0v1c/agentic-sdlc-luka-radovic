@@ -6,7 +6,10 @@ interface GridViewProps {
   rejections?: Record<number, string>;
 }
 
-const REJECTION_LABELS: Record<string, string> = { OUT_OF_BOUNDS: "Out of bounds" };
+const REJECTION_LABELS: Record<string, string> = {
+  OUT_OF_BOUNDS: "Out of bounds",
+  COLLISION: "Collision",
+};
 
 const ROTATION: Record<Heading, number> = { N: 0, E: 90, S: 180, W: 270 };
 
