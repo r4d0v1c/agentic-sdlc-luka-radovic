@@ -65,6 +65,48 @@ describe("SIMULATION-FE-001.1", () => {
     // No error message is displayed
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
+
+  it("SIMULATION-FE-001.1-S2: given an active session when the player submits L for Rover 0 then the grid shows Rover 0 at 2 2 W", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 2, y: 2, heading: "N" }],
+      history: [],
+    });
+    const submitCommands = vi.fn().mockResolvedValue({
+      operations: ["TURN_LEFT"],
+      rovers: [{ x: 2, y: 2, heading: "W" }],
+      steps: [
+        {
+          rover_index: 0,
+          operation: "TURN_LEFT",
+          resulting_position: { x: 2, y: 2 },
+          resulting_heading: "W",
+          rejection: null,
+        },
+      ],
+    });
+    render(<App client={{ createSession, submitCommands }} />);
+
+    // create the session with Rover 0 at 2 2 N
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN: submit command L for Rover 0
+    await user.selectOptions(await screen.findByLabelText("Rover"), "0");
+    await user.type(screen.getByLabelText("Commands"), "L");
+    await user.click((await screen.findAllByRole("button", { name: "Submit" }))[1]);
+
+    // THEN: Grid View renders Rover 0 at cell (2,2) facing W
+    expect(
+      await within(
+        screen.getByRole("gridcell", { name: "Cell (2,2)" }),
+      ).findByRole("img", { name: "Rover 0 facing W" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
 
 describe("MISSION-FE-001.1", () => {
