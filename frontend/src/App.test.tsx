@@ -17,7 +17,7 @@ describe("MISSION-FE-001.1", () => {
       history: [],
     };
     const createSession = vi.fn().mockResolvedValue(confirmed);
-    render(<App client={{ createSession }} />);
+    render(<App client={{ createSession, submitCommands: vi.fn() }} />);
 
     // WHEN
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -38,5 +38,42 @@ describe("MISSION-FE-001.1", () => {
         name: "Rover 1 facing E",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("COMMAND-FE-001.1", () => {
+  it("COMMAND-FE-001.1-S1: given an active session with two rovers when CommandForm is rendered through App then it shows the rover selector and commands input", async () => {
+    // GIVEN
+    const user = userEvent.setup();
+    const confirmed = {
+      plateau: { width: 5, height: 5 },
+      rovers: [
+        { x: 1, y: 2, heading: "N" },
+        { x: 3, y: 3, heading: "E" },
+      ],
+      history: [],
+    };
+    const submitCommands = vi.fn().mockResolvedValue({ operations: [] });
+    const createSession = vi.fn().mockResolvedValue(confirmed);
+    render(<App client={{ createSession, submitCommands }} />);
+
+    // create a session so CommandForm appears
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN
+    // CommandForm is now visible; submit a command
+    await user.selectOptions(await screen.findByLabelText("Rover"), "0");
+    await user.type(screen.getByLabelText("Commands"), "LMLMLMLMM");
+    await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
+
+    // THEN
+    expect(submitCommands).toHaveBeenCalledWith({
+      rover_index: 0,
+      commands: "LMLMLMLMM",
+    });
   });
 });
