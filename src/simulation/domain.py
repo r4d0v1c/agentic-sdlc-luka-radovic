@@ -5,7 +5,7 @@ positions of all other rovers (Chapter 5.2). Pure domain code, no
 framework or I/O dependencies (Chapter 8.6).
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -36,8 +36,10 @@ _HEADING_DELTAS = {
 }
 
 # Counter-clockwise rotation (TURN_LEFT) and clockwise rotation (TURN_RIGHT)
-_TURN_LEFT = {"N": "W", "W": "S", "S": "E", "E": "N"}
-_TURN_RIGHT = {"N": "E", "E": "S", "S": "W", "W": "N"}
+_TURNS = {
+    "TURN_LEFT": {"N": "W", "W": "S", "S": "E", "E": "N"},
+    "TURN_RIGHT": {"N": "E", "E": "S", "S": "W", "W": "N"},
+}
 
 
 @dataclass(frozen=True)
@@ -54,23 +56,16 @@ def apply_operation(
 ) -> MoveResult:
     """Apply one operation to a rover and return the new immutable state.
 
-    Rejection handling (COLLISION, OUT_OF_BOUNDS) is added by
-    SIMULATION-STORY-002 and SIMULATION-STORY-003.
+    A move that would leave the plateau (bounds 0..width and 0..height) is
+    rejected with OUT_OF_BOUNDS and the rover stays where it is.
     """
     if operation == "MOVE_FORWARD":
         dx, dy = _HEADING_DELTAS[rover.heading]
-        target = Rover(x=rover.x + dx, y=rover.y + dy, heading=rover.heading)
+        target = replace(rover, x=rover.x + dx, y=rover.y + dy)
         if not (0 <= target.x <= plateau.width and 0 <= target.y <= plateau.height):
             return MoveResult(rover=rover, rejection="OUT_OF_BOUNDS")
         return MoveResult(rover=target, rejection=None)
-    if operation == "TURN_LEFT":
-        return MoveResult(
-            rover=Rover(x=rover.x, y=rover.y, heading=_TURN_LEFT[rover.heading]),
-            rejection=None,
-        )
-    if operation == "TURN_RIGHT":
-        return MoveResult(
-            rover=Rover(x=rover.x, y=rover.y, heading=_TURN_RIGHT[rover.heading]),
-            rejection=None,
-        )
+    if operation in _TURNS:
+        heading = _TURNS[operation][rover.heading]
+        return MoveResult(rover=replace(rover, heading=heading), rejection=None)
     raise ValueError(f"Unknown operation: {operation}")
