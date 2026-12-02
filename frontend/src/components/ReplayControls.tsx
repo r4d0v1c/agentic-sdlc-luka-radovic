@@ -14,7 +14,7 @@ export function ReplayControls({ cursor, total, onPrevious, onNext }: ReplayCont
       <span>
         Step {cursor} / {total}
       </span>
-      <button type="button" onClick={onNext}>
+      <button type="button" onClick={onNext} disabled={cursor === total}>
         Next Step
       </button>
     </div>
