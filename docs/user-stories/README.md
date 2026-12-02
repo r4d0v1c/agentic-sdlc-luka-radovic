@@ -36,7 +36,7 @@ Chapter 7.1 (07-deployment-view.md): nginx routing rules and process table.
 | MISSION-STORY-004 | Reset the session | MISSION | F-1, F-2 | Supporting | Approved | [mission.md](mission.md) |
 | COMMAND-STORY-001 | Submit a command string | COMMAND | F-3 | Supporting | Implemented | [command.md](command.md) |
 | COMMAND-STORY-002 | Reject unknown command characters | COMMAND | F-3 | Supporting | Approved | [command.md](command.md) |
-| SIMULATION-STORY-001 | Rover turns and moves, final position reported | SIMULATION | F-3, F-5, F-6 | Core | Approved | [simulation.md](simulation.md) |
+| SIMULATION-STORY-001 | Rover turns and moves, final position reported | SIMULATION | F-3, F-5, F-6 | Core | Implemented | [simulation.md](simulation.md) |
 | SIMULATION-STORY-002 | Reject out-of-bounds moves | SIMULATION | F-4 | Supporting | Approved | [simulation.md](simulation.md) |
 | SIMULATION-STORY-003 | Reject collision moves | SIMULATION | F-4 | Supporting | Approved | [simulation.md](simulation.md) |
 
