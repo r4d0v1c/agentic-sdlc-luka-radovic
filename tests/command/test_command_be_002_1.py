@@ -72,3 +72,16 @@ def test_command_be_002_1_s4_given_lowercase_lmr_when_post_parse_then_422_unknow
         "error": "UNKNOWN_COMMAND",
         "detail": "Unrecognised character 'l' at position 0",
     }
+
+
+def test_command_be_002_1_s5_given_empty_command_string_when_post_parse_then_200_and_no_operations():
+    """COMMAND-BE-002.1-S5: Empty command string is accepted as zero operations."""
+    # GIVEN
+    request_body = {"commands": ""}
+
+    # WHEN
+    response = client.post("/api/v1/commands/parse", json=request_body)
+
+    # THEN
+    assert response.status_code == 200
+    assert response.json() == {"operations": []}
