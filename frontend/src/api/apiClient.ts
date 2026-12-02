@@ -18,6 +18,10 @@ export interface HistoryApi {
   fetchHistory(): Promise<HistoryResponse>;
 }
 
+export interface ResetApi {
+  resetSession(): Promise<void>;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -54,7 +58,7 @@ async function call<T>(fetchFn: typeof fetch, url: string, init?: RequestInit): 
 export function createHttpClient(
   fetchFn: typeof fetch,
   baseUrl = "",
-): SessionApi & CommandsApi & HistoryApi {
+): SessionApi & CommandsApi & HistoryApi & ResetApi {
   const post = <T>(path: string, payload: unknown) =>
     call<T>(fetchFn, `${baseUrl}${path}`, {
       method: "POST",
@@ -66,5 +70,6 @@ export function createHttpClient(
     createSession: (request) => post("/api/v1/session", request),
     submitCommands: (request) => post("/api/v1/session/commands", request),
     fetchHistory: () => call(fetchFn, `${baseUrl}/api/v1/session/history`),
+    resetSession: () => call(fetchFn, `${baseUrl}/api/v1/session`, { method: "DELETE" }),
   };
 }

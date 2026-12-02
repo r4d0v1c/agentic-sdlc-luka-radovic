@@ -162,3 +162,23 @@ describe("MISSION-FE-003.2 API Client (Chapter 6.5)", () => {
     });
   });
 });
+
+describe("MISSION-FE-004.1 API Client (Chapter 5.1)", () => {
+  it("MISSION-FE-004.1-S1: given a 204 response when resetSession is called then it sends DELETE to /api/v1/session", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      json: async () => {
+        throw new SyntaxError("Unexpected end of JSON input");
+      },
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    await client.resetSession();
+
+    // THEN
+    expect(fetchFn).toHaveBeenCalledWith("/api/v1/session", { method: "DELETE" });
+  });
+});

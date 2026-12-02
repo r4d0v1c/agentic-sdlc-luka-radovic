@@ -12,6 +12,7 @@ function makeClient(overrides: Partial<Client> = {}): Client {
     createSession: vi.fn(),
     submitCommands: vi.fn(),
     fetchHistory: vi.fn(),
+    resetSession: vi.fn(),
     ...overrides,
   };
 }
@@ -499,5 +500,41 @@ describe("MISSION-STORY-003", () => {
     // THEN
     expect(within(cell).getByRole("img", { name: "Rover 0 facing S" })).toBeInTheDocument();
     expect(within(cell).getByRole("status")).toHaveTextContent("Out of bounds");
+  });
+});
+
+describe("MISSION-FE-004.1", () => {
+  it("MISSION-FE-004.1-S1: given a session in replay when the player resets it then the grid and the replay disappear and the Plateau Form stays available", async () => {
+    // GIVEN: a session with two rovers and a replay in progress
+    const user = userEvent.setup();
+    const rovers = [
+      { x: 1, y: 2, heading: "N" },
+      { x: 3, y: 3, heading: "E" },
+    ];
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers,
+      history: [],
+    });
+    const fetchHistory = vi.fn().mockResolvedValue({ initial_rovers: rovers, history: [] });
+    const resetSession = vi.fn().mockResolvedValue(null);
+    render(<App client={makeClient({ createSession, fetchHistory, resetSession })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Add rover" }));
+    await user.type(screen.getByLabelText("Rover 1"), "3 3 E");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(await screen.findByRole("button", { name: "Replay" }));
+    await screen.findByRole("button", { name: "Next Step" });
+
+    // WHEN
+    await user.click(screen.getByRole("button", { name: "Reset session" }));
+
+    // THEN
+    expect(resetSession).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Next Step" })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Plateau")).toBeInTheDocument();
   });
 });

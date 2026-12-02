@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { CommandsApi, HistoryApi, SessionApi } from "./api/apiClient";
+import type { CommandsApi, HistoryApi, ResetApi, SessionApi } from "./api/apiClient";
 import { CommandForm } from "./components/CommandForm";
 import { GridView } from "./components/GridView";
 import { PlateauForm } from "./components/PlateauForm";
@@ -8,7 +8,7 @@ import { ReplayControls } from "./components/ReplayControls";
 import type { CommandsResponse, HistoryResponse, Rover, Session, Step } from "./types";
 
 interface AppProps {
-  client: SessionApi & CommandsApi & HistoryApi;
+  client: SessionApi & CommandsApi & HistoryApi & ResetApi;
 }
 
 interface Replay extends HistoryResponse {
@@ -69,6 +69,14 @@ export function App({ client }: AppProps) {
     setReplay((current) => (current ? { ...current, cursor: current.cursor + delta } : current));
   }
 
+  async function handleReset(): Promise<void> {
+    await client.resetSession();
+    setSession(null);
+    setLastSteps([]);
+    setReplay(null);
+    setReplayError(null);
+  }
+
   async function handleReplay(): Promise<void> {
     // The history is fetched once; stepping never calls the backend (Chapter 6.5)
     try {
@@ -94,6 +102,9 @@ export function App({ client }: AppProps) {
           />
           <button type="button" onClick={handleReplay}>
             Replay
+          </button>
+          <button type="button" onClick={handleReset}>
+            Reset session
           </button>
           {replayError && <p role="alert">{replayError}</p>}
           {replay && (
