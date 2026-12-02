@@ -281,6 +281,12 @@ def submit_commands(
         }
         session.history.append(step)
         new_steps.append(step)
+        logger.info(
+            "Step result: rover %d %s rejection %s",
+            body.rover_index,
+            operation,
+            step["rejection"],
+        )
 
     repo.save(session)
     return {
