@@ -1,0 +1,57 @@
+"""End-to-end checks for COMMAND-STORY-002 against the running runtime container.
+
+Build and start the container first:
+    docker build -t mars-rover .
+    docker run -d --name mars-rover-e2e -p 8080:8080 mars-rover
+
+Then run from a mars-rover-test container on the host network:
+    docker run --rm --network host -v "$PWD":/app -w /app mars-rover-test \\
+        pytest tests/contract -m contract -v
+"""
+
+import httpx
+import pytest
+
+from tests.contract.settings import GATEWAY_URL
+
+pytestmark = pytest.mark.contract
+
+
+def start_session(x, y, heading):
+    response = httpx.post(
+        f"{GATEWAY_URL}/api/v1/session",
+        json={
+            "plateau": {"width": 5, "height": 5},
+            "rovers": [{"x": x, "y": y, "heading": heading}],
+        },
+    )
+    assert response.status_code == 200
+
+
+def submit(commands):
+    return httpx.post(
+        f"{GATEWAY_URL}/api/v1/session/commands",
+        json={"rover_index": 0, "commands": commands},
+    )
+
+
+def history():
+    return httpx.get(f"{GATEWAY_URL}/api/v1/session/history").json()["history"]
+
+
+def test_command_story_002_s1_given_rover_1_2_n_when_player_submits_lmx_then_422_with_position_2_and_session_unchanged():
+    """COMMAND-STORY-002-S1: Command string with one unknown character at position 2."""
+    # GIVEN
+    start_session(1, 2, "N")
+
+    # WHEN
+    response = submit("LMX")
+
+    # THEN
+    assert response.status_code == 422
+    assert response.json() == {
+        "error": "UNKNOWN_COMMAND",
+        "detail": "Unrecognised character 'X' at position 2",
+    }
+    assert history() == []
+    assert submit("").json()["rovers"] == [{"x": 1, "y": 2, "heading": "N"}]
