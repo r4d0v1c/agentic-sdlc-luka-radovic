@@ -32,7 +32,7 @@ Chapter 7.1 (07-deployment-view.md): nginx routing rules and process table.
 |----|-------|--------|----------|----------|--------|------|
 | MISSION-STORY-001 | Create a session | MISSION | F-1, F-2, F-6 | Core | Implemented | [mission.md](mission.md) |
 | MISSION-STORY-002 | Reject overlapping initial rover placement | MISSION | F-2 | Supporting | Merged into MISSION-STORY-001 (covered by MISSION-STORY-001-S3, MISSION-BE-001.1-S3, MISSION-FE-001.1-S2) | [mission.md](mission.md) |
-| MISSION-STORY-003 | Step-by-step replay | MISSION | F-7, F-5, F-6 | Supporting | Approved | [mission.md](mission.md) |
+| MISSION-STORY-003 | Step-by-step replay | MISSION | F-7, F-5, F-6 | Supporting | Implemented | [mission.md](mission.md) |
 | MISSION-STORY-004 | Reset the session | MISSION | F-1, F-2 | Supporting | Approved | [mission.md](mission.md) |
 | COMMAND-STORY-001 | Submit a command string | COMMAND | F-3 | Supporting | Implemented | [command.md](command.md) |
 | COMMAND-STORY-002 | Reject unknown command characters | COMMAND | F-3 | Supporting | Implemented | [command.md](command.md) |
