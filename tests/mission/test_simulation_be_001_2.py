@@ -159,3 +159,29 @@ def test_simulation_be_001_2_s1_given_active_session_when_simulation_loop_runs_t
         assert len(reloaded.history) == 9
     finally:
         app.dependency_overrides.clear()
+
+
+def test_simulation_be_001_2_s2_given_two_rovers_when_move_called_then_occupied_positions_exclude_moving_rover():
+    """SIMULATION-BE-001.2-S2: occupied_positions contains Rover 1 (3 3) but not Rover 0 (1 2)."""
+    # GIVEN
+    repo = _active_session_repo()
+    command_client = StubCommandClient(["MOVE_FORWARD"])
+    simulation_client = RecordingSimulationClient()
+    app.dependency_overrides[get_repository] = lambda: repo
+    app.dependency_overrides[get_command_client] = lambda: command_client
+    app.dependency_overrides[get_simulation_client] = lambda: simulation_client
+    client = TestClient(app)
+
+    try:
+        # WHEN
+        response = _post_commands(client, rover_index=0, commands="M")
+
+        # THEN
+        assert response.status_code == 200
+        assert len(simulation_client.calls) == 1
+        call = simulation_client.calls[0]
+        assert {"x": 3, "y": 3} in call["occupied_positions"]
+        assert {"x": 1, "y": 2} not in call["occupied_positions"]
+        assert call["occupied_positions"] == [{"x": 3, "y": 3}]
+    finally:
+        app.dependency_overrides.clear()
