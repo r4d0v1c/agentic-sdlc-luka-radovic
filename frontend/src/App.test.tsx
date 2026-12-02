@@ -5,6 +5,12 @@ import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "./api/apiClient";
 import { App } from "./App";
 
+type Client = Parameters<typeof App>[0]["client"];
+
+function makeClient(overrides: Partial<Client> = {}): Client {
+  return { createSession: vi.fn(), submitCommands: vi.fn(), ...overrides };
+}
+
 const TWO_ROVER_SESSION = {
   plateau: { width: 5, height: 5 },
   rovers: [
@@ -35,7 +41,7 @@ describe("SIMULATION-FE-001.1", () => {
         },
       ],
     });
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
 
     // create the session
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -88,7 +94,7 @@ describe("SIMULATION-FE-001.1", () => {
         },
       ],
     });
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
 
     // create the session with Rover 0 at 2 2 N
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -123,7 +129,7 @@ describe("MISSION-FE-001.1", () => {
       history: [],
     };
     const createSession = vi.fn().mockResolvedValue(confirmed);
-    render(<App client={{ createSession, submitCommands: vi.fn() }} />);
+    render(<App client={makeClient({ createSession })} />);
 
     // WHEN
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -161,7 +167,7 @@ describe("COMMAND-FE-001.1", () => {
     };
     const submitCommands = vi.fn().mockResolvedValue({ operations: [] });
     const createSession = vi.fn().mockResolvedValue(confirmed);
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
 
     // create a session so CommandForm appears
     await user.type(screen.getByLabelText("Plateau"), "5 5");
@@ -204,7 +210,7 @@ describe("COMMAND-FE-002.1", () => {
     const submitCommands = vi
       .fn()
       .mockRejectedValue(new ApiError(422, "UNKNOWN_COMMAND", UNKNOWN_COMMAND_DETAIL));
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
     await createOneRoverSession(user);
 
     // WHEN
@@ -233,7 +239,7 @@ describe("COMMAND-FE-002.1", () => {
         rovers: [{ x: 1, y: 2, heading: "W" }],
         steps: [],
       });
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
     await createOneRoverSession(user);
     await user.type(await screen.findByLabelText("Commands"), "LMX");
     await user.click(screen.getAllByRole("button", { name: "Submit" })[1]);
@@ -276,7 +282,7 @@ describe("SIMULATION-FE-002.1", () => {
         },
       ],
     });
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "0 0 S");
     await user.click(screen.getByRole("button", { name: "Submit" }));
@@ -319,7 +325,7 @@ describe("SIMULATION-FE-003.1", () => {
         },
       ],
     });
-    render(<App client={{ createSession, submitCommands }} />);
+    render(<App client={makeClient({ createSession, submitCommands })} />);
     await user.type(screen.getByLabelText("Plateau"), "5 5");
     await user.type(screen.getByLabelText("Rover 0"), "2 2 N");
     await user.click(screen.getByRole("button", { name: "Add rover" }));
