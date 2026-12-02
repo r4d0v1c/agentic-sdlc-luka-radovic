@@ -537,4 +537,28 @@ describe("MISSION-FE-004.1", () => {
     expect(screen.queryByRole("button", { name: "Next Step" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Plateau")).toBeInTheDocument();
   });
+
+  it("MISSION-FE-004.1-S2: given the session is gone on the server when the player resets then the detail is shown and the grid stays", async () => {
+    // GIVEN: the API answers the reset with 404 and a detail text
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 1, y: 2, heading: "N" }],
+      history: [],
+    });
+    const resetSession = vi
+      .fn()
+      .mockRejectedValue(new ApiError(404, "SESSION_NOT_FOUND", "No active session"));
+    render(<App client={makeClient({ createSession, resetSession })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    // WHEN
+    await user.click(await screen.findByRole("button", { name: "Reset session" }));
+
+    // THEN
+    expect(await screen.findByRole("alert")).toHaveTextContent("No active session");
+    expect(screen.getByRole("img", { name: "Rover 0 facing N" })).toBeInTheDocument();
+  });
 });

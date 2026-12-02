@@ -23,6 +23,10 @@ function rejectionsOf(steps: Step[]): Record<number, string> {
   );
 }
 
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 function roversAt(replay: Replay): Rover[] {
   const rovers = [...replay.initial_rovers];
   for (const step of replay.history.slice(0, replay.cursor)) {
@@ -38,7 +42,7 @@ export function App({ client }: AppProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [lastSteps, setLastSteps] = useState<Step[]>([]);
   const [replay, setReplay] = useState<Replay | null>(null);
-  const [replayError, setReplayError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   function handleCommandsSubmitted(
     _roverIndex: number,
@@ -70,11 +74,16 @@ export function App({ client }: AppProps) {
   }
 
   async function handleReset(): Promise<void> {
-    await client.resetSession();
+    try {
+      await client.resetSession();
+    } catch (error) {
+      setActionError(messageOf(error));
+      return;
+    }
     setSession(null);
     setLastSteps([]);
     setReplay(null);
-    setReplayError(null);
+    setActionError(null);
   }
 
   async function handleReplay(): Promise<void> {
@@ -82,10 +91,10 @@ export function App({ client }: AppProps) {
     try {
       const fetched = await client.fetchHistory();
       setReplay({ ...fetched, cursor: 0 });
-      setReplayError(null);
+      setActionError(null);
     } catch (error) {
       setReplay(null);
-      setReplayError(error instanceof Error ? error.message : String(error));
+      setActionError(messageOf(error));
     }
   }
 
@@ -106,7 +115,7 @@ export function App({ client }: AppProps) {
           <button type="button" onClick={handleReset}>
             Reset session
           </button>
-          {replayError && <p role="alert">{replayError}</p>}
+          {actionError && <p role="alert">{actionError}</p>}
           {replay && (
             <ReplayControls
               cursor={replay.cursor}
