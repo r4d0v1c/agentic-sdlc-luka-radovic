@@ -51,3 +51,18 @@ def test_simulation_story_002_s2_given_rover_2_5_n_when_m_submitted_then_rover_s
     body = response.json()
     assert body["rovers"][0] == {"x": 2, "y": 5, "heading": "N"}
     assert body["steps"][0]["rejection"] == "OUT_OF_BOUNDS"
+
+
+def test_simulation_story_002_s3_given_rover_5_2_e_when_m_submitted_then_rover_stays_and_step_out_of_bounds():
+    """SIMULATION-STORY-002-S3: MOVE_FORWARD rejected at the east edge facing E."""
+    # GIVEN
+    start_session({"x": 5, "y": 2, "heading": "E"})
+
+    # WHEN
+    response = send_commands("M")
+
+    # THEN
+    assert response.status_code == 200
+    body = response.json()
+    assert body["rovers"][0] == {"x": 5, "y": 2, "heading": "E"}
+    assert body["steps"][0]["rejection"] == "OUT_OF_BOUNDS"
