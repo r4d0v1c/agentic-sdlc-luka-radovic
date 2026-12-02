@@ -205,3 +205,37 @@ GREEN immediately (the supervisord config was already set up correctly when we c
 [tool] Run all tests and commit INFRA-001.4
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## COMMAND-BE-001.1: Command Parser - translate command string to Operation list
+
+Now implement the core Command Service business logic. First, write tests:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run BE-001.1 tests to confirm RED
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run BE-001.1 tests to confirm RED
+RED for the right reason (404 - endpoint doesn't exist). Now implement the Command Service domain and API:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run BE-001.1 tests to confirm GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+GREEN. Run all tests:
+[tool] Run all tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Commit BE-001.1 GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Commit BE-001.1 GREEN
+[tool] Commit after ruff fix
+[tool] status: InProgress
+[tool] status: InProgress
