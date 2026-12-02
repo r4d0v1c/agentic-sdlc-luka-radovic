@@ -169,3 +169,23 @@ Black reformatted the file. Commit again:
 [tool] Commit after black reformatting
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## COMMAND-INFRA-001.3-S1: No event bus
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run INFRA-001.3 test
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Wait - this test passed immediately on first run, meaning there was no RED state. The test is verifying a negative (no broker) which is already true. This is valid per the scenario definition ("Not applicable. ADR-009 explicitly rejects a message broker."). The test correctly verifies the absence of broker configuration. Let me run all tests and commit:
+[tool] Run all tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Commit INFRA-001.3 GREEN
+[tool] status: InProgress
+[tool] status: InProgress
