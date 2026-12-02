@@ -54,3 +54,21 @@ def test_mission_story_003_s1_given_the_official_kata_sample_when_history_fetche
     assert len(body["history"]) == 19
     assert position(body["history"][8]) == {"x": 1, "y": 3, "heading": "N"}
     assert position(body["history"][18]) == {"x": 5, "y": 1, "heading": "E"}
+
+
+def test_mission_story_003_s2_given_mm_submitted_when_history_fetched_then_each_step_holds_the_state_to_step_back_to():
+    """MISSION-STORY-003-S2: every step carries the full state, so Previous Step can re-derive the grid."""
+    # GIVEN
+    start_session([{"x": 2, "y": 2, "heading": "N"}])
+    send_commands(0, "MM")
+
+    # WHEN
+    response = fetch_history()
+
+    # THEN
+    assert response.status_code == 200
+    history = response.json()["history"]
+    assert [position(step) for step in history] == [
+        {"x": 2, "y": 3, "heading": "N"},
+        {"x": 2, "y": 4, "heading": "N"},
+    ]
