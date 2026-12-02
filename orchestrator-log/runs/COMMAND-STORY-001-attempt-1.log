@@ -136,3 +136,36 @@ All 22 tests pass. Now commit:
 [tool] Commit INFRA-001.1 GREEN
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## COMMAND-INFRA-001.2-S1: Command Service is stateless
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run INFRA-001.2 test to confirm RED then GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run INFRA-001.2 test to confirm RED then GREEN
+The test is RED but for the wrong reason - `__cached__` is a Python module dunder, not a state store. I need to fix the keyword list to exclude Python dunder attributes:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run INFRA-001.2 test GREEN check
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+GREEN. Run all tests:
+[tool] Run all backend tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Commit INFRA-001.2 GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Commit INFRA-001.2 GREEN
+Black reformatted the file. Commit again:
+[tool] Commit after black reformatting
+[tool] status: InProgress
+[tool] status: InProgress
