@@ -414,3 +414,51 @@ describe("MISSION-FE-003.2", () => {
     expect(screen.queryByRole("button", { name: "Next Step" })).not.toBeInTheDocument();
   });
 });
+
+describe("MISSION-FE-003.1", () => {
+  it("MISSION-FE-003.1-S1: given a replay at cursor 0 when the player clicks Next Step then the cursor moves to 1 and the grid shows the state after the first step without an API call", async () => {
+    // GIVEN: Rover 0 at 1 2 N with a two-step history (L then M)
+    const user = userEvent.setup();
+    const initial = [{ x: 1, y: 2, heading: "N" }];
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: initial,
+      history: [],
+    });
+    const fetchHistory = vi.fn().mockResolvedValue({
+      initial_rovers: initial,
+      history: [
+        {
+          rover_index: 0,
+          operation: "TURN_LEFT",
+          resulting_position: { x: 1, y: 2 },
+          resulting_heading: "W",
+          rejection: null,
+        },
+        {
+          rover_index: 0,
+          operation: "MOVE_FORWARD",
+          resulting_position: { x: 0, y: 2 },
+          resulting_heading: "W",
+          rejection: null,
+        },
+      ],
+    });
+    const submitCommands = vi.fn();
+    render(<App client={makeClient({ createSession, fetchHistory, submitCommands })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await user.click(await screen.findByRole("button", { name: "Replay" }));
+
+    // WHEN
+    await user.click(await screen.findByRole("button", { name: "Next Step" }));
+
+    // THEN
+    expect(screen.getByText("Step 1 / 2")).toBeInTheDocument();
+    const cell = screen.getByRole("gridcell", { name: "Cell (1,2)" });
+    expect(within(cell).getByRole("img", { name: "Rover 0 facing W" })).toBeInTheDocument();
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    expect(submitCommands).not.toHaveBeenCalled();
+  });
+});

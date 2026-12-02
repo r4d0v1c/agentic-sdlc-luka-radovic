@@ -4,6 +4,7 @@ import type { CommandsApi, HistoryApi, SessionApi } from "./api/apiClient";
 import { CommandForm } from "./components/CommandForm";
 import { GridView } from "./components/GridView";
 import { PlateauForm } from "./components/PlateauForm";
+import { ReplayControls } from "./components/ReplayControls";
 import type { CommandsResponse, HistoryResponse, Rover, Session, Step } from "./types";
 
 interface AppProps {
@@ -56,6 +57,10 @@ export function App({ client }: AppProps) {
     setReplay(null);
   }
 
+  function moveCursor(delta: number): void {
+    setReplay((current) => (current ? { ...current, cursor: current.cursor + delta } : current));
+  }
+
   async function handleReplay(): Promise<void> {
     // The history is fetched once; stepping never calls the backend (Chapter 6.5)
     try {
@@ -88,6 +93,14 @@ export function App({ client }: AppProps) {
             Replay
           </button>
           {replayError && <p role="alert">{replayError}</p>}
+          {replay && (
+            <ReplayControls
+              cursor={replay.cursor}
+              total={replay.history.length}
+              onPrevious={() => moveCursor(-1)}
+              onNext={() => moveCursor(1)}
+            />
+          )}
           <GridView
             plateau={session.plateau}
             rovers={replay ? roversAt(replay) : session.rovers}
