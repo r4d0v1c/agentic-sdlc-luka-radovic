@@ -379,3 +379,40 @@ All 14 frontend tests pass. Run backend tests too:
 [tool] Commit FE-001.1 GREEN
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## E2E: COMMAND-STORY-001-S1
+
+Now write the end-to-end test. The E2E test verifies the full flow: Player submits `LMLMLMLMM` for Rover 0, Command Service parses it, Command Form shows no error:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now create the E2E test for COMMAND-STORY-001:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+Now build the runtime image and run the E2E tests:
+[tool] Build runtime image
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+[tool] Start runtime container and check logs
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+Container is running with both Command and Mission services. Run E2E tests:
+[tool] Run command E2E tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All E2E tests pass. Let me also run all contract tests to confirm no regressions:
+[tool] Run all contract tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 13 contract tests pass. Now cleanup the container and commit:
+[tool] Commit E2E tests GREEN
+[tool] status: InProgress
+[tool] status: InProgress
