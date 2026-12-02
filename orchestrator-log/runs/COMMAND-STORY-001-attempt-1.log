@@ -239,3 +239,71 @@ GREEN. Run all tests:
 [tool] Commit after ruff fix
 [tool] status: InProgress
 [tool] status: InProgress
+[tool] status: Completed
+## COMMAND-BE-001.2: Mission Service loads session and calls Command Service
+
+Now implement `POST /api/v1/session/commands` on the Mission Service (parse phase only - simulation loop is SIMULATION-STORY-001):
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run BE-001.2 tests to confirm RED
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run BE-001.2 tests to confirm RED
+RED for the right reason (endpoint doesn't exist, httpx not imported). The test design needs adjustment - instead of patching `src.mission.app.httpx`, I'll use a different approach that follows the architecture's HTTP Client pattern. Let me redesign the test to inject an HTTP client via dependency injection, keeping the test cleaner:
+[tool] Write File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run BE-001.2 tests to confirm RED for right reason
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Run BE-001.2 tests to confirm RED for right reason
+ImportError - I need to add the stub to mission app first. Let me add the `get_command_client` dependency and the endpoint to the mission app, then the test will go RED properly:
+[tool] Read File
+[tool] status: InProgress
+[tool] status: Completed
+Now I'll add the HTTP client for Command Service and the `POST /api/v1/session/commands` endpoint to the Mission app. I need to create a `CommandClient` interface and an HTTP implementation:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Now add the CommandClient interface and the HTTP implementation, plus the dependency and endpoint. Let me add it after `get_repository`:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+Now add the `POST /api/v1/session/commands` endpoint at the end of the file:
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Run BE-001.2 tests to confirm GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+GREEN. Run all tests:
+[tool] Run all tests
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Completed
+All 32 pass. Now check for linting issues before committing:
+[tool] Commit BE-001.2 GREEN
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Commit BE-001.2 GREEN
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Commit after ruff fix
+[tool] status: InProgress
+[tool] status: InProgress
+[tool] status: Failed: Commit after ruff fix
+[tool] Replace in File
+[tool] status: Pending
+[tool] status: Completed
+[tool] Commit BE-001.2 final
+[tool] status: InProgress
+[tool] status: InProgress
