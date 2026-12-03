@@ -11,9 +11,11 @@ from pydantic import BaseModel
 
 from src.mission.domain import (
     CommandRejectedError,
+    DownstreamError,
     OverlappingRoversError,
     Rover,
     RoverOutOfBoundsError,
+    ServiceUnavailableError,
     Session,
     SessionNotFoundError,
 )
@@ -70,6 +72,22 @@ def get_repository() -> SessionRepository:
     return _repository
 
 
+def post_to_service(
+    http: httpx.Client, service: str, url: str, payload: dict
+) -> httpx.Response:
+    """POST to a downstream service; a failed connection is ServiceUnavailableError."""
+    try:
+        return http.post(url, json=payload)
+    except httpx.TransportError as exc:
+        raise ServiceUnavailableError(service) from exc
+
+
+def ensure_ok(service: str, response: httpx.Response) -> None:
+    """A non-2xx downstream response becomes DownstreamError (Chapter 8.3)."""
+    if response.is_error:
+        raise DownstreamError(service, response.status_code, response.text)
+
+
 class CommandClient(ABC):
     """Port: translates a command string to an ordered Operation list."""
 
@@ -86,14 +104,16 @@ class HttpCommandClient(CommandClient):
         self._http = http_client or httpx
 
     def parse(self, commands: str) -> list[str]:
-        response = self._http.post(
+        response = post_to_service(
+            self._http,
+            "Command Service",
             f"{self._base_url}/api/v1/commands/parse",
-            json={"commands": commands},
+            {"commands": commands},
         )
         if response.status_code == 422:
             body = response.json()
             raise CommandRejectedError(body["error"], body["detail"])
-        response.raise_for_status()
+        ensure_ok("Command Service", response)
         return response.json()["operations"]
 
 
@@ -124,20 +144,23 @@ class SimulationClient(ABC):
 class HttpSimulationClient(SimulationClient):
     """Adapter: calls POST /api/v1/simulation/move on the Simulation Service."""
 
-    def __init__(self, base_url: str) -> None:
+    def __init__(self, base_url: str, http_client: httpx.Client | None = None) -> None:
         self._base_url = base_url
+        self._http = http_client or httpx
 
     def move(self, rover, operation, plateau, occupied_positions):
-        response = httpx.post(
+        response = post_to_service(
+            self._http,
+            "Simulation Service",
             f"{self._base_url}/api/v1/simulation/move",
-            json={
+            {
                 "rover": rover,
                 "operation": operation,
                 "plateau": plateau,
                 "occupied_positions": occupied_positions,
             },
         )
-        response.raise_for_status()
+        ensure_ok("Simulation Service", response)
         return response.json()
 
 
@@ -178,6 +201,24 @@ def command_rejected_handler(request, exc: CommandRejectedError):
     return JSONResponse(
         status_code=422,
         content={"error": exc.error, "detail": exc.detail},
+    )
+
+
+@app.exception_handler(ServiceUnavailableError)
+def service_unavailable_handler(request, exc: ServiceUnavailableError):
+    logger.warning("%s", exc)
+    return JSONResponse(
+        status_code=503,
+        content={"error": "SERVICE_UNAVAILABLE", "detail": str(exc)},
+    )
+
+
+@app.exception_handler(DownstreamError)
+def downstream_error_handler(request, exc: DownstreamError):
+    logger.warning("%s: %s", exc, exc.body)
+    return JSONResponse(
+        status_code=502,
+        content={"error": "BAD_GATEWAY", "detail": str(exc)},
     )
 
 

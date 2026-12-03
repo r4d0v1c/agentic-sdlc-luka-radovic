@@ -47,3 +47,21 @@ class Session:
     initial_rovers: list
     rovers: list
     history: list = field(default_factory=list)
+
+
+class ServiceUnavailableError(Exception):
+    """Raised when a downstream service refuses the connection or times out."""
+
+    def __init__(self, service: str) -> None:
+        self.service = service
+        super().__init__(f"{service} is unavailable")
+
+
+class DownstreamError(Exception):
+    """Raised when a downstream service answers with an unexpected non-2xx status."""
+
+    def __init__(self, service: str, status: int, body: str) -> None:
+        self.service = service
+        self.status = status
+        self.body = body
+        super().__init__(f"{service} answered with status {status}")
