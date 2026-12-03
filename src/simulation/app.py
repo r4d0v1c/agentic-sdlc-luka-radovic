@@ -7,6 +7,7 @@ computed purely from its body, nothing is stored between requests.
 from typing import Literal
 
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from src.simulation.domain import (
@@ -17,6 +18,15 @@ from src.simulation.domain import (
 )
 
 app = FastAPI()
+
+
+@app.exception_handler(Exception)
+def internal_error_handler(request, exc: Exception):
+    """Unhandled exceptions answer 500 without a stack trace (Chapter 8.3)."""
+    return JSONResponse(
+        status_code=500,
+        content={"error": "INTERNAL_ERROR", "detail": "Unexpected server error"},
+    )
 
 
 class RoverSchema(BaseModel):

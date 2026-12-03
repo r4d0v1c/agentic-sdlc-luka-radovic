@@ -230,6 +230,15 @@ def session_not_found_handler(request, exc: SessionNotFoundError):
     )
 
 
+@app.exception_handler(Exception)
+def internal_error_handler(request, exc: Exception):
+    """Unhandled exceptions answer 500 without a stack trace (Chapter 8.3)."""
+    return JSONResponse(
+        status_code=500,
+        content={"error": "INTERNAL_ERROR", "detail": "Unexpected server error"},
+    )
+
+
 def rover_json(rover: Rover) -> dict:
     return {"x": rover.x, "y": rover.y, "heading": rover.heading}
 

@@ -22,6 +22,15 @@ def unknown_command_handler(request, exc: UnknownCommandError):
     )
 
 
+@app.exception_handler(Exception)
+def internal_error_handler(request, exc: Exception):
+    """Unhandled exceptions answer 500 without a stack trace (Chapter 8.3)."""
+    return JSONResponse(
+        status_code=500,
+        content={"error": "INTERNAL_ERROR", "detail": "Unexpected server error"},
+    )
+
+
 @app.post("/api/v1/commands/parse")
 def parse(body: ParseRequest) -> dict:
     """Translate command string to Operation list (COMMAND-BE-001.1)."""
