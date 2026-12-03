@@ -47,6 +47,7 @@ Input                 Output
 - Rover status panel with the final `x y heading` of every rover
 - Step by step replay of the whole mission (previous and next step)
 - Clear validation messages for bad input (for example `LMX`)
+- Clear errors when a service is down (`503`, `502`, `500`) or the server cannot be reached
 - Session reset
 
 ## Quick Start
@@ -63,7 +64,7 @@ cd agentic-sdlc-luka-radovic
 Open <http://localhost:8080>.
 
 `start.sh` checks that Docker is installed and running, builds the image,
-starts the container and waits until the kata answers. On a PC it
+starts the container and waits until the kata answers. On a Linux desktop it
 also adds a **Mars Rover** icon to the Desktop that opens the app in the
 default browser.
 
