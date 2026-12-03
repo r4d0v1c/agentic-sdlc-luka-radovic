@@ -46,7 +46,13 @@ function describeDetail(detail: string | ValidationIssue[]): string {
 }
 
 async function call<T>(fetchFn: typeof fetch, url: string, init?: RequestInit): Promise<T> {
-  const response = await (init ? fetchFn(url, init) : fetchFn(url));
+  let response: Response;
+  try {
+    response = await (init ? fetchFn(url, init) : fetchFn(url));
+  } catch {
+    // A network failure has no response to read (Chapter 8.3)
+    throw new Error("Cannot reach server");
+  }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const detail = body?.detail ?? body?.error ?? `Request failed with status ${response.status}`;

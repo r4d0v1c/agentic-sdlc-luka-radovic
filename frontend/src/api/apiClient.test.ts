@@ -182,3 +182,44 @@ describe("MISSION-FE-004.1 API Client (Chapter 5.1)", () => {
     expect(fetchFn).toHaveBeenCalledWith("/api/v1/session", { method: "DELETE" });
   });
 });
+
+describe("MISSION-FE-005.1", () => {
+  it("MISSION-FE-005.1-S1: given the server cannot be reached when createSession is called then it rejects with Cannot reach server and hides the network error", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.createSession({ plateau: { width: 5, height: 5 }, rovers: [] });
+
+    // THEN
+    await expect(result).rejects.toThrow("Cannot reach server");
+    await expect(result).rejects.not.toThrow("Failed to fetch");
+  });
+
+  it("MISSION-FE-005.1-S2: given a 503 SERVICE_UNAVAILABLE response when submitCommands is called then it rejects with status 503, the code and the detail", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({
+        error: "SERVICE_UNAVAILABLE",
+        detail: "Command Service is unavailable",
+      }),
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const error = await client
+      .submitCommands({ rover_index: 0, commands: "M" })
+      .catch((e: unknown) => e);
+
+    // THEN
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      message: "Command Service is unavailable",
+    });
+  });
+});
