@@ -178,6 +178,35 @@ SO THAT I can submit all configuration in a single action and receive immediate 
 * The plateau and rover inputs, "Add rover" and "Create session" are enabled again
 * The player can create a new session
 
+##### SCENARIO 6: Reloading the page keeps an active session and its lock
+
+**Scenario ID**: MISSION-FE-001.1-S6
+
+**GIVEN**
+* The player created a session with plateau `5 5` and Rover 0 at `1 2 N`, then sent `M` to Rover 0
+* Assumption: the browser remembers the plateau of the created session in `localStorage`, because `GET /api/v1/session/history` returns `initial_rovers` and `history` but not the plateau (Chapter 6.5)
+
+**WHEN**
+* The player reloads the page or opens the app in a new tab, and `GET /api/v1/session/history` answers HTTP 200
+
+**THEN**
+* The Grid View shows the plateau `5 5` with Rover 0 at `(1,3)` facing `N`, derived from `initial_rovers` and `history`
+* The Plateau Form is locked as in MISSION-FE-001.1-S4
+
+##### SCENARIO 7: Reloading after the session is gone opens the Plateau Form
+
+**Scenario ID**: MISSION-FE-001.1-S7
+
+**GIVEN**
+* The browser remembers the plateau of an earlier session, but the server no longer has it (for example after a container restart)
+
+**WHEN**
+* The player reloads the page and `GET /api/v1/session/history` answers HTTP 404
+
+**THEN**
+* No grid is shown and the Plateau Form is enabled
+* The remembered plateau is forgotten
+
 ---
 
 #### MISSION-FE-001.2: Grid View renders the plateau grid with rover icons at initial positions
@@ -543,7 +572,7 @@ SO THAT the test suite is fully reproducible on any machine with Docker and no l
 4. MISSION-INFRA-001.4: Configure logging and confirm `docker logs <container>` shows the expected lines
 5. MISSION-INFRA-001.5: Confirm test execution in Docker (build `mars-rover-test` and `mars-rover-frontend-test` images, verify test runs exit with code 0, verify contract tests pass against the running container)
 6. MISSION-BE-001.1: Implement `POST /api/v1/session` endpoint with domain validation (overlap and out-of-bounds)
-7. MISSION-FE-001.1: Implement Plateau Form with API Client call and error display (overlap, out-of-bounds), locked while a session is active
+7. MISSION-FE-001.1: Implement Plateau Form with API Client call and error display (overlap, out-of-bounds), locked while a session is active, also after a reload
 8. MISSION-FE-001.2: Implement Grid View rendering initial rover positions as a `(width+1) x (height+1)` inclusive grid
 9. MISSION-STORY-001 end-to-end verification: Player submits Plateau Form, Mission Service creates session, Grid View renders a 6x6 grid with rovers at initial positions for plateau `5 5` (MISSION-STORY-001-S1)
 
