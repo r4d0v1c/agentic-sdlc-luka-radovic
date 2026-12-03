@@ -41,7 +41,7 @@ jobs:
         run: ruff check .
 
   test:
-    name: Test (pytest)
+    name: Test
     runs-on: ubuntu-latest
     needs: lint
     steps:
@@ -54,7 +54,7 @@ jobs:
         run: docker run --rm mars-rover-test
 
   frontend-test:
-    name: Frontend test (Vitest)
+    name: Frontend test
     runs-on: ubuntu-latest
     needs: lint
     steps:
@@ -67,7 +67,7 @@ jobs:
         run: docker run --rm mars-rover-frontend-test
 
   e2e:
-    name: End-to-end (runtime container)
+    name: End-to-end
     runs-on: ubuntu-latest
     needs: [test, frontend-test]
     steps:

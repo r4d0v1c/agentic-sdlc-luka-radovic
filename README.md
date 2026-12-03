@@ -63,7 +63,7 @@ cd agentic-sdlc-luka-radovic
 Open <http://localhost:8080>.
 
 `start.sh` checks that Docker is installed and running, builds the image,
-starts the container and waits until the kata answers. On a Linux desktop it
+starts the container and waits until the kata answers. On a PC it
 also adds a **Mars Rover** icon to the Desktop that opens the app in the
 default browser.
 
@@ -205,17 +205,6 @@ Agent configurations are in
 ├── Dockerfile          multi-stage build: tests, frontend build, runtime
 └── start.sh            one command setup, run and test
 ```
-
-## Course Modules
-
-| Module | Topic | Result |
-|--------|-------|--------|
-| 1 | Git | `git-agent` |
-| 2 | Software Architecture | `architecture-agent`, arc42 documentation |
-| 3 | Software Requirements | `requirements-agent`, user stories |
-| 4 | CI/CD | `cicd-agent`, pipelines and hooks |
-| 5 | TDD/BDD | `tdd-bdd-agent`, test driven implementation |
-| 6 | Final Project | this kata, orchestrator loop, documentation site |
 
 ## License
 
