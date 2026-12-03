@@ -39,9 +39,23 @@ Chapter 7.1 (07-deployment-view.md): nginx routing rules and process table.
 | SIMULATION-STORY-001 | Rover turns and moves, final position reported | SIMULATION | F-3, F-5, F-6 | Core | Implemented | [simulation.md](simulation.md) |
 | SIMULATION-STORY-002 | Reject out-of-bounds moves | SIMULATION | F-4 | Supporting | Implemented | [simulation.md](simulation.md) |
 | SIMULATION-STORY-003 | Reject collision moves | SIMULATION | F-4 | Supporting | Implemented | [simulation.md](simulation.md) |
-| MISSION-STORY-005 | Clear errors when a service fails | MISSION | F-3 | Supporting | In progress | [mission.md](mission.md) |
+| MISSION-STORY-005 | Clear errors when a service fails | MISSION | F-3 | Supporting | Implemented | [mission.md](mission.md) |
 
 MISSION-STORY-002 is not counted in the story total or the implementation order. The active story count is 9 (2 Core, 7 Supporting).
+
+---
+
+## Quality Scenario Coverage
+
+| Quality scenario (Chapter 10) | Covered by |
+|-------------------------------|------------|
+| QS-01 Kata example produces exact output | SIMULATION-STORY-001 |
+| QS-02 Collision is detected and recorded | SIMULATION-STORY-003 |
+| QS-03 Out-of-bounds is detected and recorded | SIMULATION-STORY-002 |
+| QS-04 Domain tests run without infrastructure | MISSION-INFRA-001.5 |
+| QS-05 One-command startup | MISSION-INFRA-001.1, COMMAND-INFRA-001.1, SIMULATION-INFRA-001.1 (`docker build` and `docker run` start the whole system; `start.sh` wraps both) |
+| QS-06 New command type requires localised changes | Design property, no runtime behaviour: the `Operation` enum and the parser in the Command Service plus the rules in the Simulation Service (COMMAND-BE-001.1, SIMULATION-BE-001.1) |
+| QS-07 Invalid command string produces a clear error | COMMAND-STORY-002 |
 
 ---
 
