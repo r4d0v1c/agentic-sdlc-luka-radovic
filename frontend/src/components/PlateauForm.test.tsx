@@ -93,4 +93,19 @@ describe("MISSION-FE-001.1", () => {
       rovers: [{ x: 1, y: 2, heading: "N" }],
     });
   });
+
+  it("MISSION-FE-001.1-S4: given an active session when the Plateau Form is rendered then its inputs and buttons are disabled and it hints to reset first", () => {
+    // GIVEN
+    const createSession = vi.fn();
+    render(<PlateauForm client={{ createSession }} onSessionCreated={vi.fn()} locked />);
+
+    // WHEN: the player looks at the form
+
+    // THEN
+    expect(screen.getByLabelText("Plateau")).toBeDisabled();
+    expect(screen.getByLabelText("Rover 0")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add rover" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeDisabled();
+    expect(screen.getByText("Reset the session to start a new mission")).toBeInTheDocument();
+  });
 });

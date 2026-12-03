@@ -420,3 +420,19 @@ button.danger {
 .panel > button.primary {
   width: 100%;
 }
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+fieldset:disabled input {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hint.locked {
+  margin-top: 12px;
+}
