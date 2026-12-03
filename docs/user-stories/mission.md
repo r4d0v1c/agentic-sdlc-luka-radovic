@@ -1161,3 +1161,231 @@ SO THAT I can confirm session deletions are reaching the Mission Service and bei
 2. MISSION-BE-004.1: Implement `DELETE /api/v1/session` on the Mission Service: remove the session from InMemorySessionRepository; return HTTP 204 No Content on success; return 404 on `SessionNotFoundError`
 3. MISSION-FE-004.1: Implement the reset button in App with an API Client `DELETE /api/v1/session` call; clear all App state on success; surface `SESSION_NOT_FOUND` error on 404
 4. MISSION-STORY-004 end-to-end verification: Player resets an active session via the reset button; Grid View goes blank; `GET /api/v1/session/history` returns 404; player creates a new session on plateau `3 3` and Grid View renders a 4x4 grid (MISSION-STORY-004-S1, MISSION-STORY-004-S3, MISSION-STORY-004-S4)
+
+---
+
+## MISSION-STORY-005: Clear Errors When a Service Fails
+
+**Priority**: Supporting (80%)
+**Features**: F-3 (Command execution)
+**Gap**: No feature in Chapter 1.1 (F-1 through F-7) names failure handling. This story is derived from the error handling rules of Chapter 8.3, which apply to every request of the other stories.
+**Architecture references**:
+* Chapter 8.3 (08-cross-cutting-concepts.md): every FastAPI service maps an unhandled exception to HTTP 500 `INTERNAL_ERROR` without a stack trace; the Mission Service HTTP Client raises `ServiceUnavailableError` (connection refused or timeout, HTTP 503) and `DownstreamError(status, body)` (non-2xx, HTTP 502); the Frontend API Client shows "Cannot reach server" on a network error
+* Chapter 5.2 (05-building-block-view.md): Mission Service HTTP Client calls Command Service and Simulation Service
+* Chapter 11 (11-risks-and-technical-debts.md): R-03 (a crashed uvicorn process blocks commands until supervisord restarts it), D-02 (single attempt, no retries)
+
+AS A Player
+I WANT a clear message when a part of the system fails
+SO THAT I know the problem is on the server side and my input or session is not the cause
+
+---
+
+### Scenarios
+
+#### SCENARIO 1: Command Service is unreachable
+
+**Scenario ID**: MISSION-STORY-005-S1
+
+**GIVEN**
+* An active session exists with plateau `5 5` and Rover 0 at `1 2 N`
+* The Command Service does not accept connections
+
+**WHEN**
+* The player submits `M` for Rover 0
+
+**THEN**
+* Assumption: HTTP 503 is returned with `{ "error": "SERVICE_UNAVAILABLE", "detail": "Command Service is unavailable" }` (Chapter 8.3 gives the status only; the error code and text are assumed)
+* Rover 0 stays at `1 2 N` and the step history stays empty
+* Assumption: verified in process with the real HTTP adapters pointed at a closed port, because the running container cannot stop one of its own services from the outside
+
+#### SCENARIO 2: Simulation Service is unreachable
+
+**Scenario ID**: MISSION-STORY-005-S2
+
+**GIVEN**
+* An active session exists with plateau `5 5` and Rover 0 at `1 2 N`
+* The Command Service works and the Simulation Service does not accept connections
+
+**WHEN**
+* The player submits `M` for Rover 0
+
+**THEN**
+* HTTP 503 is returned with `{ "error": "SERVICE_UNAVAILABLE", "detail": "Simulation Service is unavailable" }`
+* Rover 0 stays at `1 2 N` and the step history stays empty
+
+---
+
+### Frontend Stories
+
+#### MISSION-FE-005.1: API Client reports an unreachable server
+
+**Parent**: MISSION-STORY-005
+**Component**: API Client (05-building-block-view.md, Chapter 5.2)
+**Architecture references**:
+* Chapter 8.3 (08-cross-cutting-concepts.md): network errors show a generic "Cannot reach server" message; non-2xx responses surface the `detail` field
+
+AS A Player
+I WANT to see "Cannot reach server" when the browser cannot reach the kata
+SO THAT I do not mistake a stopped server for a problem with my input
+
+##### SCENARIO 1: Network error shows "Cannot reach server"
+
+**Scenario ID**: MISSION-FE-005.1-S1
+
+**GIVEN**
+* The server cannot be reached (`fetch` rejects with a network error)
+
+**WHEN**
+* The API Client sends any request, for example `POST /api/v1/session`
+
+**THEN**
+* The API Client rejects with the message "Cannot reach server"
+* The raw network error text is not shown to the player
+
+##### SCENARIO 2: Service unavailable response shows its detail
+
+**Scenario ID**: MISSION-FE-005.1-S2
+
+**GIVEN**
+* `POST /api/v1/session/commands` answers HTTP 503 with `{ "error": "SERVICE_UNAVAILABLE", "detail": "Command Service is unavailable" }`
+
+**WHEN**
+* The API Client submits commands
+
+**THEN**
+* The API Client rejects with status 503, code `SERVICE_UNAVAILABLE` and the message "Command Service is unavailable"
+
+---
+
+### Backend Stories
+
+#### MISSION-BE-005.1: Mission Service HTTP Client maps downstream failures
+
+**Parent**: MISSION-STORY-005
+**Service**: Mission Service (`127.0.0.1:8000`)
+**Architecture references**:
+* Chapter 8.3 (08-cross-cutting-concepts.md): connection refused or timeout raises `ServiceUnavailableError` -> HTTP 503; a non-2xx response raises `DownstreamError(status, body)` -> HTTP 502; HTTP 422 `UNKNOWN_COMMAND` from the Command Service is passed through (QS-07, see COMMAND-STORY-002)
+
+AS A Mission Service
+I WANT to turn every failed call to the Command Service or the Simulation Service into a typed error
+SO THAT the API Router answers with a clear status and body instead of a stack trace
+
+##### SCENARIO 1: Unreachable Command Service returns 503
+
+**Scenario ID**: MISSION-BE-005.1-S1
+
+**GIVEN**
+* An active session exists and the Command Service refuses the connection
+
+**WHEN**
+* `POST /api/v1/session/commands` is called with `M` for Rover 0
+
+**THEN**
+* HTTP 503 is returned with `{ "error": "SERVICE_UNAVAILABLE", "detail": "Command Service is unavailable" }`
+
+##### SCENARIO 2: Command Service error other than 422 returns 502
+
+**Scenario ID**: MISSION-BE-005.1-S2
+
+**GIVEN**
+* An active session exists and the Command Service answers HTTP 500
+
+**WHEN**
+* `POST /api/v1/session/commands` is called with `M` for Rover 0
+
+**THEN**
+* Assumption: HTTP 502 is returned with `{ "error": "BAD_GATEWAY", "detail": "Command Service answered with status 500" }` (Chapter 8.3 gives the status only)
+
+##### SCENARIO 3: Unreachable Simulation Service returns 503
+
+**Scenario ID**: MISSION-BE-005.1-S3
+
+**GIVEN**
+* An active session exists, the Command Service works and the Simulation Service refuses the connection
+
+**WHEN**
+* `POST /api/v1/session/commands` is called with `M` for Rover 0
+
+**THEN**
+* HTTP 503 is returned with `{ "error": "SERVICE_UNAVAILABLE", "detail": "Simulation Service is unavailable" }`
+
+##### SCENARIO 4: Simulation Service error returns 502
+
+**Scenario ID**: MISSION-BE-005.1-S4
+
+**GIVEN**
+* An active session exists, the Command Service works and the Simulation Service answers HTTP 500
+
+**WHEN**
+* `POST /api/v1/session/commands` is called with `M` for Rover 0
+
+**THEN**
+* HTTP 502 is returned with `{ "error": "BAD_GATEWAY", "detail": "Simulation Service answered with status 500" }`
+
+---
+
+#### MISSION-BE-005.2: Every service answers an unexpected error with 500 INTERNAL_ERROR
+
+**Parent**: MISSION-STORY-005
+**Service**: Mission Service (`127.0.0.1:8000`), Command Service (`127.0.0.1:8001`), Simulation Service (`127.0.0.1:8002`)
+**Architecture references**:
+* Chapter 8.3 (08-cross-cutting-concepts.md): each FastAPI service registers a global exception handler; an unhandled exception returns HTTP 500 `INTERNAL_ERROR`; no stack traces are exposed to callers
+
+AS A caller of any service
+I WANT an unexpected failure to come back as a short JSON error
+SO THAT no stack trace or internal detail leaks out of the service
+
+##### SCENARIO 1: Mission Service hides an unexpected error
+
+**Scenario ID**: MISSION-BE-005.2-S1
+
+**GIVEN**
+* An active session exists and the Command Client raises an unexpected exception
+
+**WHEN**
+* `POST /api/v1/session/commands` is called
+
+**THEN**
+* Assumption: HTTP 500 is returned with `{ "error": "INTERNAL_ERROR", "detail": "Unexpected server error" }` (the detail text is assumed)
+* The response contains no exception text or stack trace
+
+##### SCENARIO 2: Command Service hides an unexpected error
+
+**Scenario ID**: MISSION-BE-005.2-S2
+
+**GIVEN**
+* The command parser raises an unexpected exception
+
+**WHEN**
+* `POST /api/v1/commands/parse` is called with `M`
+
+**THEN**
+* HTTP 500 is returned with `{ "error": "INTERNAL_ERROR", "detail": "Unexpected server error" }`
+
+##### SCENARIO 3: Simulation Service hides an unexpected error
+
+**Scenario ID**: MISSION-BE-005.2-S3
+
+**GIVEN**
+* The simulation rules raise an unexpected exception
+
+**WHEN**
+* `POST /api/v1/simulation/move` is called with a valid move request
+
+**THEN**
+* HTTP 500 is returned with `{ "error": "INTERNAL_ERROR", "detail": "Unexpected server error" }`
+
+---
+
+### Infrastructure Stories
+
+No infrastructure change: the error mapping lives in the service code, and the existing logging (MISSION-INFRA-001.4) already forwards the uvicorn access lines with the 5xx statuses to `docker logs`.
+
+---
+
+### Implementation Order
+
+1. MISSION-BE-005.1: `ServiceUnavailableError` and `DownstreamError` in the Mission Service HTTP Clients, mapped to HTTP 503 and HTTP 502
+2. MISSION-BE-005.2: global HTTP 500 `INTERNAL_ERROR` handler in the Mission, Command and Simulation Services
+3. MISSION-FE-005.1: "Cannot reach server" in the API Client on a network error
+4. MISSION-STORY-005 end-to-end verification: an unreachable Command Service or Simulation Service returns HTTP 503 and leaves the session unchanged (MISSION-STORY-005-S1, MISSION-STORY-005-S2)

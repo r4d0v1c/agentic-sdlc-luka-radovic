@@ -39,8 +39,9 @@ Chapter 7.1 (07-deployment-view.md): nginx routing rules and process table.
 | SIMULATION-STORY-001 | Rover turns and moves, final position reported | SIMULATION | F-3, F-5, F-6 | Core | Implemented | [simulation.md](simulation.md) |
 | SIMULATION-STORY-002 | Reject out-of-bounds moves | SIMULATION | F-4 | Supporting | Implemented | [simulation.md](simulation.md) |
 | SIMULATION-STORY-003 | Reject collision moves | SIMULATION | F-4 | Supporting | Implemented | [simulation.md](simulation.md) |
+| MISSION-STORY-005 | Clear errors when a service fails | MISSION | F-3 | Supporting | In progress | [mission.md](mission.md) |
 
-MISSION-STORY-002 is not counted in the story total or the implementation order. The active story count is 8 (2 Core, 6 Supporting).
+MISSION-STORY-002 is not counted in the story total or the implementation order. The active story count is 9 (2 Core, 7 Supporting).
 
 ---
 
@@ -50,13 +51,14 @@ MISSION-STORY-002 is not counted in the story total or the implementation order.
 📊 Pareto Progress: 2/2 core stories (100% of 20% core stories)
 🎯 Core functionality coverage: ~80% of 80% target
 
-Supporting stories approved: 6/6
+Supporting stories approved: 7/7
   COMMAND-STORY-001    Approved
   COMMAND-STORY-002    Approved
   SIMULATION-STORY-002 Approved
   SIMULATION-STORY-003 Approved
   MISSION-STORY-003    Approved
   MISSION-STORY-004    Approved
+  MISSION-STORY-005    Approved
 ```
 
 Test execution in Docker is defined once in MISSION-INFRA-001.5 (mission.md) and applies to all three backend services. COMMAND and SIMULATION bundles reference it by ID and do not redefine it.
@@ -68,6 +70,7 @@ Test execution in Docker is defined once in MISSION-INFRA-001.5 (mission.md) and
 - SIMULATION-STORY-001 depends on COMMAND-STORY-001 (the parse endpoint and Mission Service parse phase must exist before the simulation loop can be implemented).
 - MISSION-STORY-003 depends on SIMULATION-STORY-001 (steps are only recorded after the simulation loop is implemented).
 - MISSION-STORY-004 depends on COMMAND-STORY-001 (MISSION-BE-004.1-S3 verifies that `POST /api/v1/session/commands` returns 404 after reset, which requires the commands endpoint to exist).
+- MISSION-STORY-005 depends on SIMULATION-STORY-001 (the failures it maps happen in the parse and simulation calls of `POST /api/v1/session/commands`).
 
 ---
 
@@ -101,3 +104,6 @@ Test execution in Docker is defined once in MISSION-INFRA-001.5 (mission.md) and
 
 8. **MISSION-STORY-004**: Reset the session
    - Depends on COMMAND-STORY-001 (MISSION-BE-004.1-S3 requires `POST /api/v1/session/commands` to exist); depends on MISSION-STORY-001 (uses `DELETE /api/v1/session` on the same session created in MISSION-STORY-001).
+
+9. **MISSION-STORY-005**: Clear errors when a service fails
+   - Depends on SIMULATION-STORY-001 (maps failures of the parse and simulation calls); cross-cutting error handling of Chapter 8.3.
