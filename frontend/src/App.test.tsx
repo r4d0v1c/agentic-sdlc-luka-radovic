@@ -1,11 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "./api/apiClient";
 import { App } from "./App";
 
 type Client = Parameters<typeof App>[0]["client"];
+
+afterEach(() => localStorage.clear());
 
 function makeClient(overrides: Partial<Client> = {}): Client {
   return {
@@ -182,6 +184,54 @@ describe("MISSION-FE-001.1", () => {
     expect(screen.getByLabelText("Plateau")).toBeEnabled();
     expect(screen.getByLabelText("Rover 0")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Add rover" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeEnabled();
+  });
+
+  it("MISSION-FE-001.1-S6: given the browser remembers plateau 5 5 and the server still has the session when the page reloads then the grid is restored from the history and the form stays locked", async () => {
+    // GIVEN: Rover 0 started at 1 2 N and moved once
+    localStorage.setItem("mars-rover.plateau", JSON.stringify({ width: 5, height: 5 }));
+    const fetchHistory = vi.fn().mockResolvedValue({
+      initial_rovers: [{ x: 1, y: 2, heading: "N" }],
+      history: [
+        {
+          rover_index: 0,
+          operation: "MOVE_FORWARD",
+          resulting_position: { x: 1, y: 3 },
+          resulting_heading: "N",
+          rejection: null,
+        },
+      ],
+    });
+
+    // WHEN: the page loads
+    render(<App client={makeClient({ fetchHistory })} />);
+
+    // THEN
+    expect(
+      within(await screen.findByRole("gridcell", { name: "Cell (1,3)" })).getByRole("img", {
+        name: "Rover 0 facing N",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("gridcell")).toHaveLength(36);
+    expect(screen.getByLabelText("Plateau")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeDisabled();
+  });
+
+  it("MISSION-FE-001.1-S7: given the browser remembers a plateau but the server answers 404 when the page reloads then no grid is shown, the form is enabled and the plateau is forgotten", async () => {
+    // GIVEN
+    localStorage.setItem("mars-rover.plateau", JSON.stringify({ width: 5, height: 5 }));
+    const fetchHistory = vi
+      .fn()
+      .mockRejectedValue(new ApiError(404, "SESSION_NOT_FOUND", "No active session"));
+
+    // WHEN: the page loads
+    render(<App client={makeClient({ fetchHistory })} />);
+
+    // THEN
+    await vi.waitFor(() => expect(localStorage.getItem("mars-rover.plateau")).toBeNull());
+    expect(fetchHistory).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Plateau")).toBeEnabled();
     expect(screen.getByRole("button", { name: "Create session" })).toBeEnabled();
   });
 });

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import type { CommandsApi, HistoryApi, ResetApi, SessionApi } from "./api/apiClient";
 import { CommandForm } from "./components/CommandForm";
@@ -15,6 +15,11 @@ interface AppProps {
 interface Replay extends HistoryResponse {
   cursor: number;
 }
+
+// The history endpoint returns rovers and steps but not the plateau, so the
+// browser remembers it to restore an active session after a reload
+// (MISSION-FE-001.1-S6, MISSION-FE-001.1-S7).
+const PLATEAU_KEY = "mars-rover.plateau";
 
 function rejectionsOf(steps: Step[]): Record<number, string> {
   return Object.fromEntries(
@@ -49,6 +54,29 @@ export function App({ client }: AppProps) {
   const [replay, setReplay] = useState<Replay | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const remembered = localStorage.getItem(PLATEAU_KEY);
+    if (!remembered) return;
+    let cancelled = false;
+    client
+      .fetchHistory()
+      .then((fetched) => {
+        if (cancelled) return;
+        setSession(
+          (current) =>
+            current ?? {
+              plateau: JSON.parse(remembered),
+              rovers: roversAt({ ...fetched, cursor: fetched.history.length }),
+              history: fetched.history,
+            },
+        );
+      })
+      .catch(() => localStorage.removeItem(PLATEAU_KEY));
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
   function handleCommandsSubmitted(
     _roverIndex: number,
     result: CommandsResponse,
@@ -69,6 +97,7 @@ export function App({ client }: AppProps) {
   }
 
   function handleSessionCreated(created: Session): void {
+    localStorage.setItem(PLATEAU_KEY, JSON.stringify(created.plateau));
     setSession(created);
     setLastSteps([]);
     setReplay(null);
@@ -85,6 +114,7 @@ export function App({ client }: AppProps) {
       setActionError(messageOf(error));
       return;
     }
+    localStorage.removeItem(PLATEAU_KEY);
     setSession(null);
     setLastSteps([]);
     setReplay(null);
