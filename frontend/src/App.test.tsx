@@ -157,6 +157,33 @@ describe("MISSION-FE-001.1", () => {
       }),
     ).toBeInTheDocument();
   });
+
+  it("MISSION-FE-001.1-S5: given a created session locks the Plateau Form when the player resets it then the form is enabled again for a new mission", async () => {
+    // GIVEN: a session with plateau 5 5 and Rover 0 at 1 2 N
+    const user = userEvent.setup();
+    const createSession = vi.fn().mockResolvedValue({
+      plateau: { width: 5, height: 5 },
+      rovers: [{ x: 1, y: 2, heading: "N" }],
+      history: [],
+    });
+    const resetSession = vi.fn().mockResolvedValue(null);
+    render(<App client={makeClient({ createSession, resetSession })} />);
+    await user.type(screen.getByLabelText("Plateau"), "5 5");
+    await user.type(screen.getByLabelText("Rover 0"), "1 2 N");
+    await user.click(screen.getByRole("button", { name: "Create session" }));
+    await screen.findByRole("grid");
+    expect(screen.getByRole("button", { name: "Add rover" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeDisabled();
+
+    // WHEN
+    await user.click(screen.getByRole("button", { name: "Reset session" }));
+
+    // THEN
+    expect(screen.getByLabelText("Plateau")).toBeEnabled();
+    expect(screen.getByLabelText("Rover 0")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Add rover" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Create session" })).toBeEnabled();
+  });
 });
 
 describe("COMMAND-FE-001.1", () => {

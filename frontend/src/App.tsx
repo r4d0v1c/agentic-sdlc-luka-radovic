@@ -138,7 +138,11 @@ export function App({ client }: AppProps) {
         <section>
           <div className="panel">
             <h2>1 · Setup</h2>
-            <PlateauForm client={client} onSessionCreated={handleSessionCreated} />
+            <PlateauForm
+              client={client}
+              onSessionCreated={handleSessionCreated}
+              locked={session !== null}
+            />
             {session && (
               <button type="button" className="danger" onClick={handleReset}>
                 Reset session
