@@ -75,7 +75,7 @@ describe("MISSION-FE-001.1", () => {
     expect(screen.getByRole("button", { name: "Create session" })).toBeInTheDocument();
   });
 
-  it("MISSION-FE-001.1-blank: given an unused empty rover field when the player submits then the API client is called without that rover", async () => {
+  it("MISSION-FE-001.1 supporting test: given an unused empty rover field when the player submits then the API client is called without that rover", async () => {
     // GIVEN
     const user = userEvent.setup();
     const createSession = vi.fn().mockResolvedValue({});

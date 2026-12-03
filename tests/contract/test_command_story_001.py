@@ -9,6 +9,8 @@ Then run from a mars-rover-test container on the host network:
         pytest tests/contract -m contract -v
 """
 
+import socket
+
 import httpx
 import pytest
 
@@ -141,7 +143,7 @@ def test_command_infra_001_1_s1_given_running_container_when_post_commands_parse
 
 def test_command_infra_001_1_s2_given_running_container_when_tcp_to_8001_from_host_then_connection_refused():
     """COMMAND-INFRA-001.1-S2: Command Service port 8001 is not reachable from the host."""
-    import socket
+    # GIVEN: the runtime container publishes only port 8080
 
     # WHEN
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

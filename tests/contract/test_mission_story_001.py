@@ -116,6 +116,8 @@ def test_mission_story_001_s4_given_rover_outside_plateau_when_player_submits_th
 
 def test_mission_story_001_frontend_given_container_running_when_get_root_then_react_app_is_served():
     """MISSION-STORY-001 (E2E): the React SPA is served by nginx on port 8080."""
+    # GIVEN: the runtime container is running and nginx listens on port 8080
+
     # WHEN
     response = httpx.get(FRONTEND_URL)
 
