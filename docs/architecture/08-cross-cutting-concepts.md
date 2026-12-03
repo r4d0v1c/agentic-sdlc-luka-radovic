@@ -40,8 +40,9 @@ Each FastAPI service registers a global exception handler that catches domain ex
 |-----------|------------|-------------------|
 | `UnknownCommandError` | 422 | `UNKNOWN_COMMAND` |
 | `OverlappingRoversError` | 422 | `OVERLAPPING_ROVERS` |
+| `RoverOutOfBoundsError` | 422 | `ROVER_OUT_OF_BOUNDS` |
 | `SessionNotFoundError` | 404 | `SESSION_NOT_FOUND` |
-| Unhandled exception | 500 | `INTERNAL_ERROR` |
+| Unhandled exception | 500 | `INTERNAL_ERROR` (detail "Unexpected server error") |
 
 ### Inter-service calls (Mission Service HTTP Client)
 
@@ -49,8 +50,9 @@ The Mission Service calls Command Service and Simulation Service via `httpx`. Ne
 
 | Situation | HTTP Client raises | Mission API Router returns |
 |-----------|-------------------|---------------------------|
-| Connection refused / timeout | `ServiceUnavailableError` | 503 Service Unavailable |
-| Non-2xx from downstream service | `DownstreamError(status, body)` | 502 Bad Gateway |
+| Connection refused / timeout | `ServiceUnavailableError` | 503 Service Unavailable, `SERVICE_UNAVAILABLE` |
+| 422 `UNKNOWN_COMMAND` from the Command Service | `CommandRejectedError(error, detail)` | 422 with the same body, so the player sees which character is wrong (QS-07) |
+| Any other non-2xx from a downstream service | `DownstreamError(status, body)` | 502 Bad Gateway, `BAD_GATEWAY` |
 
 ### Frontend
 
