@@ -25,6 +25,15 @@ class SessionNotFoundError(Exception):
     """Raised when no active session exists in the repository."""
 
 
+class CommandRejectedError(Exception):
+    """Raised when the Command Service rejects a command string (HTTP 422)."""
+
+    def __init__(self, error: str, detail: str) -> None:
+        self.error = error
+        self.detail = detail
+        super().__init__(detail)
+
+
 @dataclass(frozen=True)
 class Rover:
     x: int
@@ -38,3 +47,21 @@ class Session:
     initial_rovers: list
     rovers: list
     history: list = field(default_factory=list)
+
+
+class ServiceUnavailableError(Exception):
+    """Raised when a downstream service refuses the connection or times out."""
+
+    def __init__(self, service: str) -> None:
+        self.service = service
+        super().__init__(f"{service} is unavailable")
+
+
+class DownstreamError(Exception):
+    """Raised when a downstream service answers with an unexpected non-2xx status."""
+
+    def __init__(self, service: str, status: int, body: str) -> None:
+        self.service = service
+        self.status = status
+        self.body = body
+        super().__init__(f"{service} answered with status {status}")

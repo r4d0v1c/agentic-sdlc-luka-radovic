@@ -21,3 +21,27 @@ export interface Session {
   rovers: Rover[];
   history: unknown[];
 }
+
+export interface CommandsRequest {
+  rover_index: number;
+  commands: string;
+}
+
+export interface Step {
+  rover_index: number;
+  operation: string;
+  resulting_position: { x: number; y: number };
+  resulting_heading: Heading;
+  rejection: string | null;
+}
+
+export interface CommandsResponse {
+  operations: string[];
+  rovers: Rover[];
+  steps: Step[];
+}
+
+export interface HistoryResponse {
+  initial_rovers: Rover[];
+  history: Step[];
+}

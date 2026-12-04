@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 
 import { createHttpClient } from "./api/apiClient";
 import { App } from "./App";
+import "./styles.css";
 
 const client = createHttpClient(
   window.fetch.bind(window),

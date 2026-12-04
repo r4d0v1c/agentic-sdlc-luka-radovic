@@ -126,3 +126,100 @@ describe("MISSION-FE-001.1 API Client (Chapter 5.2, 8.3)", () => {
     });
   });
 });
+
+describe("MISSION-FE-003.2 API Client (Chapter 6.5)", () => {
+  it("MISSION-FE-003.2-S1: given a 200 response when fetchHistory is called then it GETs /api/v1/session/history and returns the replay data", async () => {
+    // GIVEN
+    const replayData = { initial_rovers: [{ x: 1, y: 2, heading: "N" }], history: [] };
+    const fetchFn = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => replayData });
+    const client = createHttpClient(fetchFn, "http://localhost:8080");
+
+    // WHEN
+    const result = await client.fetchHistory();
+
+    // THEN
+    expect(fetchFn).toHaveBeenCalledWith("http://localhost:8080/api/v1/session/history");
+    expect(result).toEqual(replayData);
+  });
+
+  it("MISSION-FE-003.2-S2: given a 404 with only an error code when fetchHistory is called then the ApiError message names SESSION_NOT_FOUND", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({ error: "SESSION_NOT_FOUND" }),
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.fetchHistory();
+
+    // THEN
+    await expect(result).rejects.toMatchObject({
+      status: 404,
+      code: "SESSION_NOT_FOUND",
+      message: "SESSION_NOT_FOUND",
+    });
+  });
+});
+
+describe("MISSION-FE-004.1 API Client (Chapter 5.1)", () => {
+  it("MISSION-FE-004.1-S1: given a 204 response when resetSession is called then it sends DELETE to /api/v1/session", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      json: async () => {
+        throw new SyntaxError("Unexpected end of JSON input");
+      },
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    await client.resetSession();
+
+    // THEN
+    expect(fetchFn).toHaveBeenCalledWith("/api/v1/session", { method: "DELETE" });
+  });
+});
+
+describe("MISSION-FE-005.1", () => {
+  it("MISSION-FE-005.1-S1: given the server cannot be reached when createSession is called then it rejects with Cannot reach server and hides the network error", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const result = client.createSession({ plateau: { width: 5, height: 5 }, rovers: [] });
+
+    // THEN
+    await expect(result).rejects.toThrow("Cannot reach server");
+    await expect(result).rejects.not.toThrow("Failed to fetch");
+  });
+
+  it("MISSION-FE-005.1-S2: given a 503 SERVICE_UNAVAILABLE response when submitCommands is called then it rejects with status 503, the code and the detail", async () => {
+    // GIVEN
+    const fetchFn = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: async () => ({
+        error: "SERVICE_UNAVAILABLE",
+        detail: "Command Service is unavailable",
+      }),
+    });
+    const client = createHttpClient(fetchFn);
+
+    // WHEN
+    const error = await client
+      .submitCommands({ rover_index: 0, commands: "M" })
+      .catch((e: unknown) => e);
+
+    // THEN
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 503,
+      code: "SERVICE_UNAVAILABLE",
+      message: "Command Service is unavailable",
+    });
+  });
+});

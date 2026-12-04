@@ -37,3 +37,9 @@ Thumbs.db
 
 # Node
 node_modules/
+
+# Orchestrator activity log and run outputs stay local
+orchestrator-log/
+
+# Sphinx build output
+docs/_build/

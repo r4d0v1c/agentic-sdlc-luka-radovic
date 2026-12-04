@@ -2,10 +2,13 @@ import { type FormEvent, useState } from "react";
 
 import type { SessionApi } from "../api/apiClient";
 import type { Heading, Plateau, Rover, Session } from "../types";
+import { roverColor } from "./roverColor";
 
 interface PlateauFormProps {
   client: SessionApi;
   onSessionCreated: (session: Session) => void;
+  /** An active session fixes its plateau and rovers until it is reset. */
+  locked?: boolean;
 }
 
 function parsePlateau(text: string): Plateau {
@@ -18,7 +21,7 @@ function parseRover(text: string): Rover {
   return { x: Number(x), y: Number(y), heading: heading as Heading };
 }
 
-export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
+export function PlateauForm({ client, onSessionCreated, locked = false }: PlateauFormProps) {
   const [plateauText, setPlateauText] = useState("");
   const [roverTexts, setRoverTexts] = useState([""]);
 
@@ -40,28 +43,34 @@ export function PlateauForm({ client, onSessionCreated }: PlateauFormProps) {
 
   return (
     <form onSubmit={handleSubmit}>
-      <label htmlFor="plateau">Plateau</label>
-      <input
-        id="plateau"
-        value={plateauText}
-        onChange={(e) => setPlateauText(e.target.value)}
-      />
-      {roverTexts.map((text, index) => (
-        <div key={index}>
-          <label htmlFor={`rover-${index}`}>{`Rover ${index}`}</label>
-          <input
-            id={`rover-${index}`}
-            value={text}
-            onChange={(e) =>
-              setRoverTexts(roverTexts.map((t, i) => (i === index ? e.target.value : t)))
-            }
-          />
+      <fieldset disabled={locked}>
+        <label htmlFor="plateau">Plateau</label>
+        <input
+          id="plateau"
+          value={plateauText}
+          onChange={(e) => setPlateauText(e.target.value)}
+        />
+        {roverTexts.map((text, index) => (
+          <div key={index} className="rover-field">
+            <label htmlFor={`rover-${index}`}>{`Rover ${index}`}</label>
+            <span className="dot" style={{ background: roverColor(index) }} />
+            <input
+              id={`rover-${index}`}
+              value={text}
+              onChange={(e) =>
+                setRoverTexts(roverTexts.map((t, i) => (i === index ? e.target.value : t)))
+              }
+            />
+          </div>
+        ))}
+        <div className="actions">
+          <button type="button" onClick={() => setRoverTexts([...roverTexts, ""])}>
+            Add rover
+          </button>
+          <button type="submit">Create session</button>
         </div>
-      ))}
-      <button type="button" onClick={() => setRoverTexts([...roverTexts, ""])}>
-        Add rover
-      </button>
-      <button type="submit">Submit</button>
+      </fieldset>
+      {locked && <p className="hint locked">Reset the session to start a new mission</p>}
       {error && <p role="alert">{error}</p>}
     </form>
   );

@@ -1,0 +1,24 @@
+@startuml c4-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Mars Rover - Container Diagram
+
+Person(player, "Player", "Configures plateau, deploys rovers, issues commands, observes results")
+
+System_Boundary(marsrover, "Mars Rover System (single Docker container)") {
+    Container(frontend, "Frontend (compiled bundle)", "React, TypeScript", "Static files served by nginx; renders plateau grid, accepts player input, drives step-by-step replay")
+    Container(gateway, "API Gateway / Static Server", "nginx (port 8080)", "Serves compiled React SPA; proxies /api/v1/session* to 127.0.0.1:8000, /api/v1/commands* to 127.0.0.1:8001, /api/v1/simulation* to 127.0.0.1:8002")
+    Container(mission, "Mission Service", "Python 3.12, FastAPI, uvicorn (127.0.0.1:8000)", "Orchestrates mission execution; holds in-memory session state (plateau, rovers, step history)")
+    Container(command, "Command Service", "Python 3.12, FastAPI, uvicorn (127.0.0.1:8001)", "Parses raw command strings into ordered Operation lists; stateless")
+    Container(simulation, "Simulation Service", "Python 3.12, FastAPI, uvicorn (127.0.0.1:8002)", "Applies a single Operation to a Rover; returns new state or CommandRejection; stateless")
+}
+
+Rel(player, gateway, "Opens UI and calls API", "HTTP, port 8080")
+Rel(gateway, frontend, "Serves static files")
+Rel(gateway, mission, "Proxies session and command requests", "HTTP/JSON, 127.0.0.1:8000")
+Rel(gateway, command, "Proxies parse requests", "HTTP/JSON, 127.0.0.1:8001")
+Rel(gateway, simulation, "Proxies move requests", "HTTP/JSON, 127.0.0.1:8002")
+Rel(mission, command, "POST /api/v1/commands/parse", "HTTP/JSON, 127.0.0.1:8001")
+Rel(mission, simulation, "POST /api/v1/simulation/move", "HTTP/JSON, 127.0.0.1:8002")
+
+@enduml

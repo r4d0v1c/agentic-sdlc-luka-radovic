@@ -146,7 +146,7 @@ SO THAT I can submit commands one rover at a time and see errors clearly if the 
 #### COMMAND-BE-001.1: Command Parser translates a valid command string into an Operation list
 
 **Parent**: COMMAND-STORY-001
-**Service**: Command Service (`command:8001`)
+**Service**: Command Service (`127.0.0.1:8001`)
 **Architecture references**:
 * Chapter 5.2 (05-building-block-view.md): Command Parser domain component; `POST /api/v1/commands/parse`; translates raw string into ordered `Operation` list; `Operation` enum values `TURN_LEFT`, `TURN_RIGHT`, `MOVE_FORWARD`
 * Chapter 6.2 (06-runtime-view.md): Execute Commands, Happy Path, steps 3-4
@@ -231,7 +231,7 @@ SO THAT the Mission Service receives a typed, ordered sequence it can pass to th
 #### COMMAND-BE-001.2: Mission Service loads the session and calls the Command Service parse endpoint
 
 **Parent**: COMMAND-STORY-001
-**Service**: Mission Service (`mission:8000`)
+**Service**: Mission Service (`127.0.0.1:8000`)
 **Architecture references**:
 * Chapter 5.2 (05-building-block-view.md): `POST /api/v1/session/commands`; Mission Service (app) loads session via SessionRepository; HTTP Client calls `POST /api/v1/commands/parse`; returns ordered `Operation` list (Chapter 6.2 steps 3-4)
 * Chapter 6.2 (06-runtime-view.md): Execute Commands, Happy Path, steps 1-4 (parse phase only; simulation loop and step recording covered in SIMULATION-STORY-001)
@@ -279,54 +279,55 @@ SO THAT the parse phase is verified independently before the simulation loop (co
 
 Test execution in Docker is defined once in MISSION-INFRA-001.5 and applies to all services. The stories below cover deployment, statelessness, events, and logging for the Command Service only.
 
-#### COMMAND-INFRA-001.1: Deploy the Command Service container
+#### COMMAND-INFRA-001.1: Deploy the Command Service inside the single container
 
 **Parent**: COMMAND-STORY-001
-**Service**: Command Service (`command`)
+**Service**: Command Service (uvicorn on `127.0.0.1:8001`)
 **Architecture references**:
-* Chapter 7.1 (07-deployment-view.md): `command` Compose service, internal port 8001, not published to host; Dockerfile listed as `services/command/Dockerfile` with repository root as build context
-* Chapter 7.3 (07-deployment-view.md): Microservice-to-container mapping; Dockerfile `services/command/Dockerfile`, source `src/command/`, tests `tests/command/`; repository root used as build context (ADR-010); base image `python:3.12-slim`; runs `uvicorn` on the declared port
-* Chapter 8.5 (08-cross-cutting-concepts.md): Environment variables `LOG_LEVEL`, `UVICORN_HOST`, `UVICORN_PORT=8001`
-* ADR-004 (09-architecture-decisions.md): Docker Compose for local orchestration
-* ADR-010 (09-architecture-decisions.md): Root `src/` and `tests/` layout; service runtime Dockerfiles at `services/<name>/Dockerfile`, repository root as build context
+* Chapter 7.1 (07-deployment-view.md): Single Docker image; supervisord starts uvicorn (Command Service) on `127.0.0.1:8001`; nginx proxies `/api/v1/commands*` to `http://127.0.0.1:8001`; `docker build -t mars-rover .` and `docker run -p 8080:8080 mars-rover`
+* Chapter 7.3 (07-deployment-view.md): Source `src/command/`, tests `tests/command/`; root multi-stage Dockerfile; `runtime` stage is the default build target
+* Chapter 8.5 (08-cross-cutting-concepts.md): `LOG_LEVEL` default `INFO`; `UVICORN_HOST` default `127.0.0.1`; `UVICORN_PORT` default `8001` for Command Service
+* ADR-011 (09-architecture-decisions.md): Single-container deployment; supervisord as PID 1; Docker Compose removed; loopback binding keeps uvicorn unreachable from outside the container
 
 AS A Developer
-I WANT the Command Service to run as a Docker Compose service named `command` on the internal network at `command:8001`
-SO THAT the Mission Service can call `POST /api/v1/commands/parse` on it and no port is exposed directly to the host
+I WANT the Command Service to run as a uvicorn process supervised by supervisord inside the single Docker container, bound to `127.0.0.1:8001`
+SO THAT the Mission Service can call `POST /api/v1/commands/parse` on it via the loopback and no port is exposed directly to the host
 
 ##### SCENARIO 1: Command Service starts and is reachable from the Mission Service
 
 **Scenario ID**: COMMAND-INFRA-001.1-S1
 
 **GIVEN**
-* `docker-compose.yml` defines the `command` service with image built from `services/command/Dockerfile` using the repository root as build context, internal port 8001, and environment variables `LOG_LEVEL=INFO`, `UVICORN_HOST=0.0.0.0`, `UVICORN_PORT=8001`
+* The root `Dockerfile` `runtime` stage is used (default target)
+* Assumption: `supervisord.conf` starts uvicorn for the Command Service on `127.0.0.1:8001` with `LOG_LEVEL=INFO`, `UVICORN_HOST=127.0.0.1`, `UVICORN_PORT=8001` (Chapter 8.5 defaults)
+* The container is started: `docker build -t mars-rover .` then `docker run -p 8080:8080 mars-rover`
+* Assumption: Probe body `{ "commands": "M" }` (request field name is not formally specified by the architecture)
 
 **WHEN**
-* `docker compose up --build` is run
+* The Mission Service calls `POST http://127.0.0.1:8001/api/v1/commands/parse` with the probe body from inside the container
 
 **THEN**
-* The `command` container starts without error
-* Assumption: `POST http://command:8001/api/v1/commands/parse` with body `{ "commands": "M" }` from the Mission Service container returns HTTP 200, confirming the service is reachable on the internal Docker Compose network
+* HTTP 200 is returned, confirming the Command Service uvicorn process is running and reachable on the loopback from within the same container
 
-##### SCENARIO 2: Command Service port is not exposed to the host
+##### SCENARIO 2: Command Service port is not reachable from the host
 
 **Scenario ID**: COMMAND-INFRA-001.1-S2
 
 **GIVEN**
-* Docker Compose is running with the `command` service configured with no `ports` mapping
+* The container is running with only port 8080 published (`-p 8080:8080`)
 
 **WHEN**
-* A request is made directly to `http://localhost:8001/api/v1/commands/parse` from the host machine
+* A TCP connection is attempted to `localhost:8001` from the host machine
 
 **THEN**
-* The connection is refused, confirming no host port is published for the Command Service
+* The connection is refused, confirming the uvicorn process is bound to `127.0.0.1` inside the container and is not reachable externally (Chapter 7.1)
 
 ---
 
 #### COMMAND-INFRA-001.2: Command Service is stateless (no data store)
 
 **Parent**: COMMAND-STORY-001
-**Service**: Command Service (`command`)
+**Service**: Command Service (`127.0.0.1:8001`)
 **Architecture references**:
 * Chapter 5.1 (05-building-block-view.md): Command Service, "None (stateless)" under Data owned
 * Chapter 5.2 (05-building-block-view.md): Command Service components contain no repository or storage component
@@ -336,64 +337,66 @@ Not applicable for a persistent data store. The Command Service owns no state: i
 
 AS A Developer
 I WANT to confirm that the Command Service holds no state between requests
-SO THAT it can be restarted or scaled without data-loss concerns and its statelessness is verifiable by test
+SO THAT it can be restarted without data-loss concerns and its statelessness is verifiable by test
 
 ##### SCENARIO 1: Command Service retains no state between requests
 
 **Scenario ID**: COMMAND-INFRA-001.2-S1
 
 **GIVEN**
-* The `command` container is running
-* Assumption: `POST /api/v1/commands/parse` has been called with `{ "commands": "LMR" }` and returned `[TURN_LEFT, MOVE_FORWARD, TURN_RIGHT]`
+* The container is running (`docker run -p 8080:8080 mars-rover`)
+* Assumption: The Mission Service has called `POST http://127.0.0.1:8001/api/v1/commands/parse` with `{ "commands": "LMR" }` and received `[TURN_LEFT, MOVE_FORWARD, TURN_RIGHT]`
 
 **WHEN**
-* The `command` container is restarted with `docker compose restart command`
-* Assumption: `POST /api/v1/commands/parse` is called again with `{ "commands": "M" }`
+* The container is stopped and restarted: `docker run -p 8080:8080 mars-rover`
+* Assumption: `POST http://127.0.0.1:8001/api/v1/commands/parse` is called again with `{ "commands": "M" }`
 
 **THEN**
-* HTTP 200 is returned with `[MOVE_FORWARD]`, confirming the service has no memory of the previous request and behaves identically after restart
+* HTTP 200 is returned with `[MOVE_FORWARD]`, confirming the Command Service has no memory of the previous request and behaves identically after restart
 
 ---
 
 #### COMMAND-INFRA-001.3: No event bus (synchronous REST only)
 
 **Parent**: COMMAND-STORY-001
-**Service**: Command Service (`command`)
+**Service**: Command Service (`127.0.0.1:8001`)
 **Architecture references**:
 * ADR-009 (09-architecture-decisions.md): Synchronous REST for inter-service communication; no message broker
+* ADR-011 (09-architecture-decisions.md): Single container; no Docker Compose; no broker process
 
-Not applicable. ADR-009 explicitly rejects a message broker. The Command Service receives synchronous HTTP calls from the Mission Service only and returns a response within the same request-response cycle. See MISSION-INFRA-001.3 for the full rationale; this sub-story adds no new INFRA beyond what is already established there.
+Not applicable. ADR-009 explicitly rejects a message broker. The Command Service receives synchronous HTTP calls from the Mission Service only. See MISSION-INFRA-001.3 for the full rationale.
 
 AS A Developer
 I WANT to confirm that the Command Service participates in no asynchronous messaging and responds only within the synchronous request-response cycle
-SO THAT the absence of a broker is verified for this service and the five-container boundary of ADR-009 is preserved
+SO THAT the absence of a broker is verified for this service and the four-process boundary of ADR-011 is preserved
 
 ##### SCENARIO 1: Command parsing involves no asynchronous messaging
 
 **Scenario ID**: COMMAND-INFRA-001.3-S1
 
 **GIVEN**
-* The Docker Compose stack is running (five containers: `frontend`, `gateway`, `mission`, `command`, `simulation`)
+* The container is running (`docker run -p 8080:8080 mars-rover`)
 
 **WHEN**
-* Assumption: `POST /api/v1/commands/parse` is called with `{ "commands": "LMR" }`
+* Assumption: `POST http://127.0.0.1:8001/api/v1/commands/parse` is called with `{ "commands": "LMR" }`
 
 **THEN**
-* `docker compose ps` shows exactly five running containers with no broker container present
 * The parse response is returned synchronously within the same HTTP request-response cycle
+* `docker logs <container>` shows no output from a broker process (no RabbitMQ, Kafka, or Redis log lines appear)
 
 ---
 
 #### COMMAND-INFRA-001.4: Logging observability for the Command Service
 
 **Parent**: COMMAND-STORY-001
-**Service**: Command Service (`command`)
+**Service**: Command Service (`127.0.0.1:8001`)
 **Architecture references**:
-* Chapter 8.4 (08-cross-cutting-concepts.md): All FastAPI services log incoming request method and path, response status, and latency via uvicorn access log to stdout; `LOG_LEVEL` env var; `docker compose logs`
+* Chapter 8.4 (08-cross-cutting-concepts.md): All FastAPI services log incoming request method and path, response status, and latency via uvicorn access log to stdout; supervisord forwards all process output to stdout; observable via `docker logs`; `LOG_LEVEL` env var (default `INFO`)
+* ADR-011 (09-architecture-decisions.md): supervisord configured to redirect all process output to stdout; logs visible via `docker logs`
 
 AS A Developer
 I WANT the Command Service to emit uvicorn access log lines to stdout for each request
-SO THAT I can observe parse requests and their outcomes using `docker compose logs command`
+SO THAT I can observe parse requests and their outcomes using `docker logs <container>`
 
 **Note**: Chapter 8.4 defines application-level `INFO` logging only for the Mission Service ("Session created/reset; command string received; each step result"). The Command Service is covered only by the uvicorn access log. No `/health` endpoint is defined for any service (gap noted in MISSION-INFRA-001.4).
 
@@ -402,22 +405,22 @@ SO THAT I can observe parse requests and their outcomes using `docker compose lo
 **Scenario ID**: COMMAND-INFRA-001.4-S1
 
 **GIVEN**
-* The `command` container is running with `LOG_LEVEL=INFO`
+* The container is running with `LOG_LEVEL=INFO` (default per Chapter 8.5)
 
 **WHEN**
-* Assumption: `POST /api/v1/commands/parse` is called with `{ "commands": "LMR" }` and returns HTTP 200
+* Assumption: The Mission Service calls `POST http://127.0.0.1:8001/api/v1/commands/parse` with `{ "commands": "LMR" }` and returns HTTP 200
 
 **THEN**
-* `docker compose logs command` shows a uvicorn access log line containing `POST /api/v1/commands/parse` and status `200`
+* `docker logs <container>` shows a uvicorn access log line containing `POST /api/v1/commands/parse` and status `200`
 
 ---
 
 ### Implementation Order
 
-1. COMMAND-INFRA-001.1: Deploy the Command Service container (Docker Compose, `services/command/Dockerfile`, repository root build context, ports, env vars)
-2. COMMAND-INFRA-001.2: Confirm Command Service is stateless (no repository, restart test)
-3. COMMAND-INFRA-001.3: Confirm no event bus (verify Docker Compose service count)
-4. COMMAND-INFRA-001.4: Confirm uvicorn access log output
+1. COMMAND-INFRA-001.1: Configure the Command Service uvicorn process in `supervisord.conf` and the root `Dockerfile` `runtime` stage; verify it is reachable on `127.0.0.1:8001` from within the container
+2. COMMAND-INFRA-001.2: Confirm Command Service is stateless (no repository; restart-and-call test)
+3. COMMAND-INFRA-001.3: Confirm no event bus (verify `docker logs` output after a parse call)
+4. COMMAND-INFRA-001.4: Confirm uvicorn access log output via `docker logs <container>`
 5. (Shared) MISSION-INFRA-001.5: Test execution in Docker - defined once in MISSION-STORY-001; no new story needed here
 6. COMMAND-BE-001.1: Implement `POST /api/v1/commands/parse` with Command Parser domain logic
 7. COMMAND-BE-001.2: Implement `POST /api/v1/session/commands` on the Mission Service (load the session and call the Command Service parse endpoint; simulation loop is in SIMULATION-STORY-001)
@@ -572,7 +575,7 @@ SO THAT I can identify and correct the bad character without guessing
 #### COMMAND-BE-002.1: Command Parser raises UnknownCommandError for unrecognised characters
 
 **Parent**: COMMAND-STORY-002
-**Service**: Command Service (`command:8001`)
+**Service**: Command Service (`127.0.0.1:8001`)
 **Architecture references**:
 * Chapter 5.2 (05-building-block-view.md): Command Parser domain component raises `UnknownCommandError` on unrecognised characters
 * Chapter 8.2 (08-cross-cutting-concepts.md): Domain validation in Command Parser; `UnknownCommandError` mapped to HTTP 422 with `{ "error": "UNKNOWN_COMMAND", "detail": "Unrecognised character 'X' at position 2" }`
@@ -657,7 +660,7 @@ SO THAT the Mission Service receives a typed error it can propagate to the playe
 #### COMMAND-BE-002.2: Mission Service propagates UNKNOWN_COMMAND error to the player
 
 **Parent**: COMMAND-STORY-002
-**Service**: Mission Service (`mission:8000`)
+**Service**: Mission Service (`127.0.0.1:8000`)
 **Architecture references**:
 * Chapter 8.3 (08-cross-cutting-concepts.md): Non-2xx from downstream service causes HTTP Client to raise `DownstreamError(status, body)`; Mission API Router returns HTTP 502 Bad Gateway
 * Chapter 10.2 (10-quality-requirements.md): QS-07 - HTTP 422 is returned end-to-end with `{ "error": "UNKNOWN_COMMAND", "detail": "Unrecognised character 'X' at position 2" }`
@@ -691,25 +694,25 @@ SO THAT the player receives the exact error detail and knows which character to 
 #### COMMAND-INFRA-002.1: Rejected parse is visible in the Command Service access log
 
 **Parent**: COMMAND-STORY-002
-**Service**: Command Service (`command`)
+**Service**: Command Service (`127.0.0.1:8001`)
 **Architecture references**:
-* Chapter 8.4 (08-cross-cutting-concepts.md): All FastAPI services log incoming request method and path, response status, and latency via the uvicorn access log to stdout, visible via `docker compose logs`
+* Chapter 8.4 (08-cross-cutting-concepts.md): All FastAPI services log incoming request method and path, response status, and latency via the uvicorn access log to stdout; supervisord forwards all process output to stdout; observable via `docker logs`
 * COMMAND-INFRA-001.4: establishes uvicorn access log observability for the Command Service; this sub-story adds only the 422 case
 
 AS A Developer
 I WANT a rejected parse request to appear in the Command Service logs with its response status
-SO THAT I can observe rejected command strings using `docker compose logs command` without adding any new logging configuration
+SO THAT I can observe rejected command strings using `docker logs <container>` without adding any new logging configuration
 
 ##### SCENARIO 1: Rejected parse of `LMX` is logged with status 422
 
 **Scenario ID**: COMMAND-INFRA-002.1-S1
 
 **GIVEN**
-* The `command` container is running with `LOG_LEVEL=INFO`
-* Assumption: `POST /api/v1/commands/parse` is called with `{ "commands": "LMX" }` and returns HTTP 422 with `{ "error": "UNKNOWN_COMMAND", "detail": "Unrecognised character 'X' at position 2" }` (COMMAND-BE-002.1-S1)
+* The container is running with `LOG_LEVEL=INFO` (default per Chapter 8.5)
+* Assumption: The Command Service is configured (or stubbed) to return HTTP 422 with `{ "error": "UNKNOWN_COMMAND", "detail": "Unrecognised character 'X' at position 2" }` when it receives a parse request containing `LMX` (the actual domain logic is added in COMMAND-BE-002.1; this GIVEN can be verified first with a FastAPI TestClient test that injects a 422 response)
 
 **WHEN**
-* `docker compose logs command` is read
+* `docker logs <container>` is read after the Command Service processes the request
 
 **THEN**
 * The output shows a uvicorn access log line for `POST /api/v1/commands/parse` with status `422` (Chapter 8.4: services log the response status via the uvicorn access log)
@@ -720,8 +723,8 @@ The deployment (COMMAND-INFRA-001.1), statelessness (COMMAND-INFRA-001.2), event
 
 ### Implementation Order
 
-1. COMMAND-BE-002.1: Extend Command Parser domain in Command Service to raise `UnknownCommandError` with character and position on any non-`L`/`R`/`M` character; extend API Router global exception handler to map it to HTTP 422 with `{ "error": "UNKNOWN_COMMAND", "detail": "..." }` (builds on COMMAND-BE-001.1)
-2. COMMAND-BE-002.2: Amend the Mission Service HTTP Client so a downstream 422 with error code `UNKNOWN_COMMAND` is re-raised as a typed domain exception instead of a generic `DownstreamError`; the Mission API Router maps it to HTTP 422 with the body passed through (requires the Chapter 8.3 architecture change described in the Gap; builds on COMMAND-BE-001.2)
-3. COMMAND-INFRA-002.1: Verify the rejected parse of `LMX` produces a uvicorn access log line with status 422 in `docker compose logs command` (no new configuration; reuses COMMAND-INFRA-001.4)
+1. COMMAND-INFRA-002.1: Verify that a rejected parse of `LMX` produces a uvicorn access log line with status 422 in `docker logs <container>` (Assumption: test with a stubbed or real Command Service returning HTTP 422; no new configuration beyond COMMAND-INFRA-001.4)
+2. COMMAND-BE-002.1: Extend Command Parser domain in Command Service to raise `UnknownCommandError` with character and position on any non-`L`/`R`/`M` character; extend API Router global exception handler to map it to HTTP 422 with `{ "error": "UNKNOWN_COMMAND", "detail": "..." }` (builds on COMMAND-BE-001.1)
+3. COMMAND-BE-002.2: Amend the Mission Service HTTP Client so a downstream 422 with error code `UNKNOWN_COMMAND` is re-raised as a typed domain exception instead of a generic `DownstreamError`; the Mission API Router maps it to HTTP 422 with the body passed through (requires the Chapter 8.3 architecture change described in the Gap; builds on COMMAND-BE-001.2)
 4. COMMAND-FE-002.1: Extend Command Form and API Client to display `detail` from `UNKNOWN_COMMAND` responses and clear it on a successful resubmission (builds on COMMAND-FE-001.1)
 5. COMMAND-STORY-002 end-to-end verification: Player submits `LMX` for Rover 0; HTTP 422 is returned; Command Form displays `"Unrecognised character 'X' at position 2"`; session state unchanged (COMMAND-STORY-002-S1)
