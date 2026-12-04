@@ -215,6 +215,17 @@ Released under the [MIT License](https://github.com/r4d0v1c/agentic-sdlc-luka-ra
 
 **Luka Radović**
 
-- GitHub: [r4d0v1c](https://github.com/r4d0v1c)
-- LinkedIn: [Luka Radović](https://www.linkedin.com/in/luka-radovi%C4%87-292068277/)
-- Email: [lukarad9@gmail.com](mailto:lukarad9@gmail.com)
+If you're interested in collaborating, or have a suggestion, question or criticism about
+this repository, you can reach me through any of these channels:
+
+| Channel | Best for | Link |
+|---------|----------|------|
+| GitHub Issues | bug reports, feature ideas, remarks about the code, tests, docs or architecture | [Open an issue](https://github.com/r4d0v1c/agentic-sdlc-luka-radovic/issues) |
+| GitHub Pull Requests | concrete improvements and fixes | [Open a pull request](https://github.com/r4d0v1c/agentic-sdlc-luka-radovic/pulls) |
+| GitHub Profile | other projects and general contact | [r4d0v1c](https://github.com/r4d0v1c) |
+| LinkedIn | professional networking and collaboration | [Luka Radović](https://www.linkedin.com/in/luka-radovi%C4%87-292068277/) |
+| Email | collaboration proposals and private feedback | [lukarad9@gmail.com](mailto:lukarad9@gmail.com) |
+
+All feedback is welcome, whether it is about the kata itself, the architecture
+documentation, the test strategy or the agent-based development process.
+
